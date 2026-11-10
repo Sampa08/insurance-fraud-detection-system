@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Submitted</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <style>
+    body { background:linear-gradient(135deg,#f0f4ff,#e8f5e9); min-height:100vh; font-family:'Segoe UI',sans-serif; display:flex; align-items:center; }
+    .card { border:none; border-radius:16px; box-shadow:0 8px 32px rgba(0,0,0,.10); max-width:520px; margin:0 auto; }
+    .check-circle { width:72px;height:72px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 16px; }
+    .info-row { display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f3f4f6;font-size:.88rem; }
+    .info-row:last-child { border-bottom:none; }
+    .info-label { color:#6b7280;font-weight:600; }
+    .info-val   { color:#111827;font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="container py-4">
+    <div class="card p-4 p-md-5">
+      <div class="check-circle">
+        <i class="bi bi-check-lg text-success" style="font-size:2rem;"></i>
+      </div>
+      <h4 class="text-center fw-bold mb-1">
+        {% if invoice.status == 'paid' %}Invoice Paid{% else %}Invoice Submitted Successfully{% endif %}
+      </h4>
+      <p class="text-center text-muted mb-4" style="font-size:.88rem;">
+        Thank you, <strong>{{ invoice.garage_name }}</strong>.
+        {% if invoice.status == 'paid' %}
+          Your invoice has been paid.
+        {% else %}
+          Your invoice has been received and will be processed shortly.
+        {% endif %}
+      </p>
+      <div class="px-2">
+        <div class="info-row"><span class="info-label">Claim Number</span><span class="info-val">{{ invoice.claim.claim_number }}</span></div>
+        <div class="info-row"><span class="info-label">Invoice Ref</span><span class="info-val">{{ invoice.invoice_ref }}</span></div>
+        {% if invoice.total_amount is not None %}
+        <div class="info-row"><span class="info-label">Total Amount</span><span class="info-val text-primary">K{{ invoice.total_amount|floatformat:2 }}</span></div>
+        {% endif %}
+        {% if invoice.submitted_at %}
+        <div class="info-row"><span class="info-label">Submitted At</span><span class="info-val">{{ invoice.submitted_at|date:"F j, Y H:i" }}</span></div>
+        {% endif %}
+        {% if invoice.status == 'paid' %}
+        <div class="info-row"><span class="info-label">Paid At</span><span class="info-val text-success">{{ invoice.paid_at|date:"F j, Y H:i" }}</span></div>
+        <div class="info-row"><span class="info-label">Payment Method</span><span class="info-val">{{ invoice.get_payment_method_display }}</span></div>
+        {% if invoice.payment_reference %}
+        <div class="info-row"><span class="info-label">Reference</span><span class="info-val">{{ invoice.payment_reference }}</span></div>
+        {% endif %}
+        {% endif %}
+      </div>
+      <p class="text-center text-muted mt-4 mb-0" style="font-size:.75rem;">
+        <i class="bi bi-shield-lock me-1"></i>
+        This submission is permanently logged. You may close this window.
+      </p>
+    </div>
+  </div>
+</body>
+</html>

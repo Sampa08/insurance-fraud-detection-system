@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quotation Approved</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 0; }
+    .wrapper { max-width: 600px; margin: 32px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    .header { background: linear-gradient(135deg, #059669, #047857); padding: 32px 36px; }
+    .header h1 { color: #fff; margin: 0; font-size: 22px; font-weight: 700; }
+    .header p { color: rgba(255,255,255,.85); margin: 6px 0 0; font-size: 14px; }
+    .body { padding: 32px 36px; }
+    .body p { color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px; }
+    .approved-banner {
+      background: #f0fdf4; border: 2px solid #86efac; border-radius: 10px;
+      padding: 18px 20px; margin: 20px 0; text-align: center;
+    }
+    .approved-banner .check { font-size: 2.5rem; margin-bottom: 6px; }
+    .approved-banner .title { font-size: 1.1rem; font-weight: 700; color: #14532d; }
+    .approved-banner .sub { font-size: .85rem; color: #166534; margin-top: 4px; }
+    .info-table { width: 100%; border-collapse: collapse; margin: 20px 0; border-radius: 8px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .info-table th { background: #f9fafb; color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 14px; text-align: left; font-weight: 600; border-bottom: 1px solid #e5e7eb; }
+    .info-table td { padding: 12px 14px; font-size: 14px; color: #111827; border-bottom: 1px solid #f3f4f6; }
+    .info-table tr:last-child td { border-bottom: none; }
+    .info-table .total td { font-weight: 700; font-size: 15px; background: #f0fdf4; color: #14532d; }
+    .action-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+    .action-box p { margin: 0; font-size: 14px; color: #78350f; }
+    .action-box strong { color: #92400e; }
+    .note { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 18px; margin-top: 24px; font-size: 13px; color: #1e40af; }
+    .footer { background: #f9fafb; border-top: 1px solid #e5e7eb; padding: 20px 36px; text-align: center; font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>✅ Quotation Approved</h1>
+      <p>FraudGuard Insurance — Claims &amp; Assessments Division</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ garage_name }}</strong>,</p>
+
+      <div class="approved-banner">
+        <div class="check">✅</div>
+        <div class="title">Your Quotation Has Been Approved</div>
+        <div class="sub">You may proceed with the vehicle repair immediately.</div>
+      </div>
+
+      <p>
+        We are pleased to inform you that your repair quotation for the claim below
+        has been reviewed and <strong>approved</strong> by our assessments team.
+        Please proceed with the repairs as quoted.
+      </p>
+
+      <table class="info-table">
+        <tr><th colspan="2">Claim &amp; Approval Details</th></tr>
+        <tr><td>Claim Number</td><td><strong>{{ claim.claim_number }}</strong></td></tr>
+        <tr><td>Vehicle</td>
+            <td>{{ claim.car_make }} {{ claim.car_model }}{% if claim.car_year %} ({{ claim.car_year }}){% endif %}</td></tr>
+        {% if claim.car_registration_number %}
+        <tr><td>Registration</td><td>{{ claim.car_registration_number|upper }}</td></tr>
+        {% endif %}
+        <tr><td>Approved By</td><td>{{ approved_by }}</td></tr>
+        <tr><td>Approval Date</td><td>{{ approved_at }}</td></tr>
+        {% if qr.total_quoted %}
+        <tr class="total"><td>Approved Amount</td><td>K{{ qr.total_quoted|floatformat:2 }}</td></tr>
+        {% endif %}
+        {% if qr.estimated_days %}
+        <tr><td>Estimated Repair Time</td><td>{{ qr.estimated_days }} day{{ qr.estimated_days|pluralize }}</td></tr>
+        {% endif %}
+      </table>
+
+      <div class="action-box">
+        <p>
+          <strong>Next Steps:</strong><br>
+          Please contact the vehicle owner or our assessments team to arrange
+          drop-off of the vehicle at your garage. Once repairs are complete,
+          submit your invoice to FraudGuard Insurance for payment processing.
+        </p>
+      </div>
+
+      <div class="note">
+        📋 <strong>Important:</strong> Please retain this approval notification for
+        your records. This approval is specific to the quoted amount of
+        {% if qr.total_quoted %}K{{ qr.total_quoted|floatformat:2 }}{% else %}the quoted sum{% endif %}.
+        Any additional repairs beyond the approved scope must be pre-approved before work begins.
+      </div>
+    </div>
+    <div class="footer">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia<br>
+      This is an automated notification. Ref: {{ claim.claim_number }}
+    </div>
+  </div>
+</body>
+</html>

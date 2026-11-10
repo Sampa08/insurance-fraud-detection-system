@@ -1,0 +1,62 @@
+{% for claim in claim_list %}
+<tr
+  role="button"
+  tabindex="0"
+  data-claim-id="{{ claim.pk }}"
+  onclick="openClaim('{% url 'claim_loading' claim.pk %}')"
+  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openClaim('{% url 'claim_loading' claim.pk %}');}"
+>
+  {% if request.user.is_staff %}
+  <td class="select-col" onclick="event.stopPropagation();">
+    <input type="checkbox" class="claim-select-checkbox" value="{{ claim.pk }}" aria-label="Select claim {{ claim.claim_number }}" onclick="event.stopPropagation();" onkeydown="event.stopPropagation();">
+  </td>
+  {% endif %}
+  <td>
+    {% if claim.primary_image %}
+      <img src="{{ claim.primary_image.url }}" alt="" class="claim-thumb">
+    {% else %}
+      <div class="claim-thumb-placeholder">
+        <i class="bi bi-file-earmark-image"></i>
+      </div>
+    {% endif %}
+  </td>
+
+  <td>
+    <div class="claim-number">{{ claim.claim_number }}</div>
+    <div class="claim-name">{{ claim.first_name }} {{ claim.last_name }}</div>
+  </td>
+
+  <td>
+    <span style="font-size:.85rem;">{{ claim.incident_date|date:"M d, Y" }}</span>
+  </td>
+
+  <td class="status-cell">
+    {% if claim.portal_status == 'pending' %}
+      <span class="status-pill status-pending">Pending</span>
+    {% elif claim.portal_status == 'under_review' %}
+      <span class="status-pill status-under_review">Under Review</span>
+    {% elif claim.portal_status == 'approved' %}
+      <span class="status-pill status-approved">Approved</span>
+    {% elif claim.portal_status == 'rejected' %}
+      <span class="status-pill status-rejected">Rejected</span>
+    {% else %}
+      <span class="status-pill" style="background:var(--gray-100);color:var(--gray-600);">—</span>
+    {% endif %}
+  </td>
+
+  <td>
+    {% if claim.opened_by_display %}
+      <span class="opened-avatar">{{ claim.opened_by_display|first|upper }}</span>
+      <span style="font-size:.83rem;color:var(--gray-700);">{{ claim.opened_by_display }}</span>
+    {% else %}
+      <span class="text-muted small">Not opened</span>
+    {% endif %}
+  </td>
+
+  <td>
+    <span style="font-size:.78rem;color:var(--gray-600);">{{ claim.created_at|date:"M d, Y" }}</span>
+    <div style="font-size:.7rem;color:var(--gray-300);">{{ claim.created_at|date:"H:i" }}</div>
+  </td>
+
+</tr>
+{% endfor %}

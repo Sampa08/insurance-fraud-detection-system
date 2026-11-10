@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Insurance Fraud Detection System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="row align-items-center mb-5 mt-4">
+    <div class="col-lg-6 mb-4 mb-lg-0">
+        <h1 class="display-4 fw-bold text-primary mb-3">
+            AI-Powered Insurance Claim Verification
+        </h1>
+        <p class="lead text-muted mb-4">
+            Secure, lightning-fast, and intelligent claim processing powered by state-of-the-art machine learning algorithms. Submit claims with confidence.
+        </p>
+        <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+            <a href="{% url 'claim_create' %}" class="btn btn-primary btn-lg px-4">
+                <i class="bi bi-file-earmark-plus"></i> Submit a New Claim
+            </a>
+        </div>
+    </div>
+    <div class="col-lg-6 text-center">
+        <!-- Using a Bootstrap icon as a placeholder for a premium illustration -->
+        <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 350px; height: 350px;">
+            <i class="bi bi-shield-check text-primary" style="font-size: 10rem;"></i>
+        </div>
+    </div>
+</div>
+
+<hr class="my-5">
+
+<!-- Features Section -->
+<div class="text-center mb-5">
+    <h2 class="fw-bold mb-3">Intelligent Verification Capabilities</h2>
+    <p class="text-muted">Built from the ground up to prevent fraud before it happens.</p>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm transition-hover">
+            <div class="card-body text-center p-4">
+                <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+                    <i class="bi bi-upc-scan fs-2 text-primary"></i>
+                </div>
+                <h5 class="card-title fw-bold">Smart OCR Verification</h5>
+                <p class="card-text text-muted small">
+                    Automatically scans and validates identity documents, like Zambian Driver's Licenses, to ensure expiry compliance instantly upon submission.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm transition-hover">
+            <div class="card-body text-center p-4">
+                <div class="bg-warning bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+                    <i class="bi bi-shield-exclamation fs-2 text-warning"></i>
+                </div>
+                <h5 class="card-title fw-bold">Fraud Anomaly Detection</h5>
+                <p class="card-text text-muted small">
+                    Cross-references claimant narratives, dates, and geolocation data against known fraud patterns for immediate risk flagging.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm transition-hover">
+            <div class="card-body text-center p-4">
+                <div class="bg-success bg-opacity-10 rounded-circle d-inline-flex p-3 mb-3">
+                    <i class="bi bi-speedometer2 fs-2 text-success"></i>
+                </div>
+                <h5 class="card-title fw-bold">Streamlined Workflow</h5>
+                <p class="card-text text-muted small">
+                    Provides an intuitive dashboard for staff to review, approve, or reject claims with all AI insights and documents clearly attached.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="bg-light rounded-4 p-5 mb-5 text-center shadow-sm">
+    <h3 class="fw-bold mb-4">How It Works</h3>
+    <div class="row justify-content-center">
+        <div class="col-md-3 mb-3">
+            <div class="fs-1 text-primary fw-bold mb-2">1</div>
+            <h6 class="fw-bold">File Claim & Upload Docs</h6>
+            <p class="small text-muted">User inputs details and securely uploads required identity documents.</p>
+        </div>
+        <div class="col-md-1 d-none d-md-flex align-items-center justify-content-center">
+            <i class="bi bi-arrow-right fs-3 text-muted"></i>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="fs-1 text-primary fw-bold mb-2">2</div>
+            <h6 class="fw-bold">AI Document Analysis</h6>
+            <p class="small text-muted">Neural networks scan the documents for expiry dates and tampered data.</p>
+        </div>
+        <div class="col-md-1 d-none d-md-flex align-items-center justify-content-center">
+            <i class="bi bi-arrow-right fs-3 text-muted"></i>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="fs-1 text-primary fw-bold mb-2">3</div>
+            <h6 class="fw-bold">Final Staff Verification</h6>
+            <p class="small text-muted">Staff reviews the AI's findings in the dashboard and finalizes the claim.</p>
+        </div>
+    </div>
+</div>
+
+<style>
+.transition-hover {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+.transition-hover:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+}
+</style>
+{% endblock %}

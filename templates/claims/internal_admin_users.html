@@ -1,0 +1,335 @@
+{% extends 'base_internal.html' %}
+{% block title %}Manage Users — FraudGuard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .user-row-avatar {
+    width: 34px; height: 34px; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .78rem; color: #fff; flex-shrink: 0;
+  }
+  .form-section-label {
+    font-size: .65rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--gray-600);
+    margin-bottom: .6rem; display: block;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Administration</p>
+    <h1>Manage Users</h1>
+    <p class="text-muted mb-0">
+      {% if active_view == 'existing' %}Browse, manage roles, reset passwords and delete accounts.{% else %}Create accounts and assign staff privileges.{% endif %}
+    </p>
+  </div>
+  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:#dbeafe;color:#1e40af;font-size:.82rem;font-weight:700;border:1.5px solid #bfdbfe;">
+    <i class="bi bi-people-fill"></i>
+    {{ users|length }} user{{ users|length|pluralize }}
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- Create user form — shown when view=create (default) -->
+  <div class="{% if active_view != 'existing' %}col-lg-6 mx-auto{% endif %}" id="create" {% if active_view == 'existing' %}style="display:none;"{% endif %}>
+    <div class="card-modern" style="position:sticky;top:1.5rem;">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-4 pb-3 border-bottom">
+          <div style="width:36px;height:36px;border-radius:10px;background:#dbeafe;display:flex;align-items:center;justify-content:center;">
+            <i class="bi bi-person-plus-fill text-primary"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Create New User</h5>
+            <p class="text-muted mb-0" style="font-size:.75rem;">Fill in the details below to add an account</p>
+          </div>
+        </div>
+
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_user">
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-modern mb-3" style="border-left-color:#ef4444;background:#fef2f2;color:#991b1b;">
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+
+          <span class="form-section-label">Account Details</span>
+          <div class="mb-4">
+            <label class="form-label">Email</label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.email.errors.0 }}</div>{% endif %}
+            <div class="text-muted" style="font-size:.72rem;margin-top:.25rem;">This email is the user's login credential.</div>
+          </div>
+
+          <span class="form-section-label">Security</span>
+          <div class="mb-3">
+            <label class="form-label fw-semibold" style="font-size:.82rem;">Password</label>
+            <div class="input-group">
+              {{ form.password1 }}
+              <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                style="border-color:#dee2e6;"
+                onclick="togglePw('{{ form.password1.id_for_label }}', this)">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+            {% if form.password1.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.password1.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold" style="font-size:.82rem;">Confirm Password</label>
+            <div class="input-group">
+              {{ form.password2 }}
+              <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                style="border-color:#dee2e6;"
+                onclick="togglePw('{{ form.password2.id_for_label }}', this)">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+            {% if form.password2.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.password2.errors.0 }}</div>{% endif %}
+          </div>
+
+          {% if request.user.is_superuser %}
+        <span class="form-section-label">Permissions</span>
+        <div class="mb-4">
+            <label class="form-label fw-semibold" style="font-size:.82rem;">Role</label>
+            {{ form.role }}
+        </div>
+        {% endif %}
+
+          <button type="submit" class="btn btn-primary-custom w-100">
+            <i class="bi bi-plus-lg me-1"></i> Create User
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users table — shown when view=existing -->
+  <div class="{% if active_view == 'existing' %}col-12{% else %}col-lg-7{% endif %}" id="existing" {% if active_view != 'existing' %}style="display:none;"{% endif %}>
+    <div class="card-modern">
+      <div class="card-body p-0">
+        <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom">
+          <h5 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Existing Users</h5>
+          <span class="badge-role badge-staff" style="font-size:.7rem;">{{ users|length }} total</span>
+        </div>
+
+        {% if users %}
+        <div class="table-responsive">
+          <table class="table mb-0" style="min-width:640px;">
+            <thead>
+              <tr style="background:var(--gray-50);">
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">User</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Email</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Role</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Joined</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Last Login</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Password</th>
+                <th style="padding:.75rem 1rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+              <tr style="border-bottom:1px solid var(--gray-100);">
+                <!-- User -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="user-row-avatar" style="background:linear-gradient(135deg,{% if u.is_superuser %}#f59e0b,#d97706{% elif u.is_staff %}#3b82f6,#1d4ed8{% else %}#94a3b8,#64748b{% endif %});">
+                      {{ u.username|first|upper }}
+                    </div>
+                    <div>
+                      <div style="font-weight:700;font-size:.85rem;color:var(--gray-900);">{{ u.username }}</div>
+                      {% if u == request.user %}<div style="font-size:.68rem;color:#10b981;font-weight:600;">● You</div>{% endif %}
+                    </div>
+                  </div>
+                </td>
+                <!-- Email -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  {% if u.email %}
+                    <a href="mailto:{{ u.email }}" style="font-size:.78rem;color:var(--primary);text-decoration:none;">{{ u.email }}</a>
+                  {% else %}
+                    <span style="font-size:.75rem;color:var(--gray-400);">No email</span>
+                  {% endif %}
+                </td>
+                <!-- Role -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  <span class="badge-role {% if u.is_superuser %}badge-superuser{% elif u.is_staff %}badge-staff{% else %}badge-user{% endif %}">
+                    {% if u.is_superuser %}Superuser{% elif u.is_staff %}Staff{% else %}User{% endif %}
+                  </span>
+                </td>
+                <!-- Joined -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  <span style="font-size:.78rem;color:var(--gray-700);">{{ u.date_joined|date:"M d, Y" }}</span>
+                </td>
+                <!-- Last Login -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  {% if u.last_login %}
+                    <span style="font-size:.78rem;color:var(--gray-700);">{{ u.last_login|date:"M d, Y" }}</span>
+                    <div style="font-size:.68rem;color:var(--gray-400);">{{ u.last_login|date:"H:i" }}</div>
+                  {% else %}
+                    <span style="font-size:.75rem;color:var(--gray-400);">Never</span>
+                  {% endif %}
+                </td>
+                <!-- Password -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  <div class="d-flex align-items-center gap-2">
+                    <span style="font-size:.88rem;letter-spacing:.12em;color:var(--gray-400);">••••••••</span>
+                    {% if request.user.is_superuser and u != request.user %}
+                    <button type="button"
+                      style="font-size:.72rem;padding:.25rem .7rem;border-radius:7px;font-weight:600;border:1.5px solid #d1fae5;background:#f0fdf4;color:#15803d;cursor:pointer;white-space:nowrap;"
+                      onclick="openResetModal({{ u.id }}, '{{ u.username }}')">
+                      <i class="bi bi-key me-1"></i>Reset
+                    </button>
+                    {% endif %}
+                  </div>
+                </td>
+                <!-- Actions -->
+                <td style="padding:.85rem 1rem;vertical-align:middle;">
+                  {% if request.user.is_superuser and u != request.user %}
+                  <div class="d-flex gap-1 flex-wrap">
+                    <!-- Toggle Staff -->
+                    <form method="post" class="d-inline m-0">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="toggle_staff">
+                      <input type="hidden" name="user_id" value="{{ u.id }}">
+                      <button type="submit" class="btn btn-sm" title="{% if u.is_staff %}Revoke staff{% else %}Make staff{% endif %}"
+                        style="font-size:.68rem;padding:.25rem .55rem;border-radius:7px;font-weight:600;border:1.5px solid {% if u.is_staff %}#fecaca{% else %}#bfdbfe{% endif %};background:{% if u.is_staff %}#fef2f2{% else %}#eff6ff{% endif %};color:{% if u.is_staff %}#dc2626{% else %}#1d4ed8{% endif %};">
+                        {% if u.is_staff %}<i class="bi bi-person-dash"></i>{% else %}<i class="bi bi-person-check"></i>{% endif %}
+                      </button>
+                    </form>
+                    <!-- Toggle Superuser -->
+                    <form method="post" class="d-inline m-0">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="toggle_superuser">
+                      <input type="hidden" name="user_id" value="{{ u.id }}">
+                      <button type="submit" class="btn btn-sm" title="{% if u.is_superuser %}Revoke superuser{% else %}Make superuser{% endif %}"
+                        style="font-size:.68rem;padding:.25rem .55rem;border-radius:7px;font-weight:600;border:1.5px solid #fde68a;background:#fefce8;color:#92400e;">
+                        {% if u.is_superuser %}<i class="bi bi-star"></i>{% else %}<i class="bi bi-star-fill"></i>{% endif %}
+                      </button>
+                    </form>
+                    <!-- Delete User -->
+                    <button type="button" class="btn btn-sm" title="Delete user"
+                      style="font-size:.68rem;padding:.25rem .55rem;border-radius:7px;font-weight:600;border:1.5px solid #fecaca;background:#fef2f2;color:#dc2626;"
+                      onclick="confirmDeleteUser({{ u.id }}, '{{ u.username }}')">
+                      <i class="bi bi-trash3"></i>
+                    </button>
+                  </div>
+                  {% elif u == request.user %}
+                    <span class="text-muted" style="font-size:.75rem;"><i class="bi bi-person-fill me-1"></i>You</span>
+                  {% else %}
+                    <span class="text-muted" style="font-size:.75rem;">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 px-4">
+          <div style="width:52px;height:52px;border-radius:14px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;">
+            <i class="bi bi-people" style="font-size:1.4rem;color:var(--gray-300);"></i>
+          </div>
+          <p class="text-muted small mb-0">No users found.</p>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+    <div class="modal-content" style="border-radius:16px;border:none;box-shadow:0 20px 60px rgba(0,0,0,.15);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#059669,#047857);border-radius:16px 16px 0 0;border:none;padding:1.25rem 1.5rem;">
+        <h5 class="modal-title fw-bold text-white mb-0" id="resetPasswordModalLabel">
+          <i class="bi bi-key me-2"></i>Reset Password
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="resetPasswordForm">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reset_password">
+        <input type="hidden" name="user_id" id="resetUserId">
+        <div class="modal-body" style="padding:1.5rem;">
+          <p class="text-muted small mb-3">Set a new password for <strong id="resetUsername"></strong>.</p>
+          <label class="form-label fw-semibold" style="font-size:.82rem;">New Password</label>
+          <div class="input-group">
+            <input type="password" class="form-control" name="new_password" id="newPasswordInput"
+              placeholder="Min. 6 characters" style="border-radius:8px 0 0 8px;">
+            <button class="btn btn-outline-secondary" type="button" onclick="togglePwVis()"
+              style="border-radius:0 8px 8px 0;font-size:.8rem;">
+              <i class="bi bi-eye" id="pwToggleIcon"></i>
+            </button>
+          </div>
+        </div>
+        <div class="modal-footer" style="border:none;padding:0 1.5rem 1.25rem;">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal" style="border-radius:8px;">Cancel</button>
+          <button type="submit" class="btn btn-sm fw-semibold" style="background:linear-gradient(135deg,#059669,#047857);color:#fff;border:none;border-radius:8px;padding:.4rem 1.2rem;">
+            <i class="bi bi-check-lg me-1"></i>Reset Password
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete User hidden form -->
+<form method="post" id="deleteUserForm" style="display:none;">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="delete_user">
+  <input type="hidden" name="user_id" id="deleteUserId">
+</form>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function togglePw(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    const icon = btn.querySelector('i');
+    if (!inp) return;
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      icon.className = 'bi bi-eye-slash';
+      btn.style.color = 'var(--primary)';
+    } else {
+      inp.type = 'password';
+      icon.className = 'bi bi-eye';
+      btn.style.color = 'var(--gray-600)';
+    }
+  }
+
+  function openResetModal(userId, username) {
+    document.getElementById('resetUserId').value = userId;
+    document.getElementById('resetUsername').textContent = username;
+    document.getElementById('newPasswordInput').value = '';
+    new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
+  }
+
+  function togglePwVis() {
+    const inp = document.getElementById('newPasswordInput');
+    const icon = document.getElementById('pwToggleIcon');
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      icon.className = 'bi bi-eye-slash';
+    } else {
+      inp.type = 'password';
+      icon.className = 'bi bi-eye';
+    }
+  }
+
+  function confirmDeleteUser(userId, username) {
+    if (confirm(`Permanently delete user "${username}"?\n\nThis cannot be undone.`)) {
+      document.getElementById('deleteUserId').value = userId;
+      document.getElementById('deleteUserForm').submit();
+    }
+  }
+</script>
+{% endblock %}

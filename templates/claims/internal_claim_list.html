@@ -1,0 +1,435 @@
+{% extends 'base_internal.html' %}
+{% block title %}All Claims — FraudGuard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .stat-pill {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .6rem 1rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--gray-200);
+    background: #fff;
+    min-width: 0;
+    transition: all .2s;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .stat-pill:hover { border-color: var(--primary); box-shadow: 0 4px 12px rgba(37,99,235,.1); }
+  .stat-pill .pill-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .stat-pill .pill-num { font-size: 1.15rem; font-weight: 800; line-height: 1; color: var(--gray-900); }
+  .stat-pill .pill-lbl { font-size: .72rem; font-weight: 600; color: var(--gray-600); text-transform: uppercase; letter-spacing: .04em; }
+
+  .claims-table-wrap {
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .claims-table-wrap thead th {
+    background: var(--gray-50);
+    font-size: .7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--gray-600);
+    border-bottom: 1px solid var(--gray-200);
+    padding: .85rem 1.1rem;
+    white-space: nowrap;
+  }
+  .claims-table-wrap tbody td {
+    padding: .85rem 1.1rem;
+    font-size: .87rem;
+    border-bottom: 1px solid var(--gray-100);
+    vertical-align: middle;
+  }
+  .claims-table-wrap tbody tr:last-child td { border-bottom: none; }
+  .claims-table-wrap tbody tr {
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .claims-table-wrap tbody tr:hover { background: #f8fbff; }
+
+  .claim-thumb {
+    width: 44px; height: 38px; border-radius: 8px;
+    object-fit: cover; border: 1px solid var(--gray-200);
+  }
+  .claim-thumb-placeholder {
+    width: 44px; height: 38px; border-radius: 8px;
+    background: var(--gray-100);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gray-300); font-size: 1.1rem;
+    border: 1px solid var(--gray-200);
+  }
+  .claim-number { font-weight: 700; font-size: .88rem; color: var(--gray-900); }
+  .claim-name { font-size: .75rem; color: var(--gray-600); margin-top: .1rem; }
+  .opened-avatar {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: linear-gradient(135deg,#3b82f6,#1d4ed8);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: .65rem; font-weight: 700; margin-right: .35rem;
+  }
+
+  .claim-selection-bar {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    flex-wrap: wrap;
+    padding: .85rem 1rem;
+    margin-bottom: .85rem;
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .claim-selection-bar .mode-btn {
+    border: 1.5px solid var(--gray-200);
+    background: #fff;
+    color: var(--gray-700);
+    border-radius: 9px;
+    padding: .42rem .7rem;
+    font-size: .78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+  }
+  .claim-selection-bar .mode-btn.active {
+    border-color: #2563eb;
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+  .claim-selection-count {
+    margin-left: auto;
+    font-size: .76rem;
+    font-weight: 700;
+    color: var(--gray-600);
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 999px;
+    padding: .35rem .75rem;
+  }
+  .select-col { width: 46px; text-align: center; }
+  .claim-select-checkbox, #selectAllClaimsCheckbox {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: #2563eb;
+  }
+  tr.claim-row-selected { background: #eff6ff !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Claims</p>
+    <h1>All Submitted Claims</h1>
+    <p class="text-muted mb-0">Secure internal view — click any row to open the full claim detail.</p>
+  </div>
+</div>
+
+<!-- Stat pills -->
+<div class="d-flex flex-wrap gap-3 mb-4">
+  <a href="{% url 'internal_claim_list' %}" class="stat-pill {% if not current_status %}border-primary{% endif %}">
+    <span class="pill-dot" style="background:#2563eb;"></span>
+    <div>
+      <div class="pill-num">{{ total_claims }}</div>
+      <div class="pill-lbl">Total</div>
+    </div>
+  </a>
+  <a href="?status=pending" class="stat-pill {% if current_status == 'pending' %}border-warning{% endif %}">
+    <span class="pill-dot" style="background:#f59e0b;"></span>
+    <div>
+      <div class="pill-num">{{ pending_count }}</div>
+      <div class="pill-lbl">Pending</div>
+    </div>
+  </a>
+  <a href="?status=approved" class="stat-pill {% if current_status == 'approved' %}border-success{% endif %}">
+    <span class="pill-dot" style="background:#10b981;"></span>
+    <div>
+      <div class="pill-num">{{ approved_count }}</div>
+      <div class="pill-lbl">Approved</div>
+    </div>
+  </a>
+  <a href="?status=rejected" class="stat-pill {% if current_status == 'rejected' %}border-danger{% endif %}">
+    <span class="pill-dot" style="background:#ef4444;"></span>
+    <div>
+      <div class="pill-num">{{ rejected_count }}</div>
+      <div class="pill-lbl">Rejected</div>
+    </div>
+  </a>
+</div>
+
+<!-- Filter bar -->
+<div class="card-modern mb-4">
+  <div class="card-body" style="padding:1rem 1.25rem;">
+    <form method="get" class="d-flex align-items-center gap-3 flex-wrap">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width:320px;">
+        <i class="bi bi-funnel text-muted" style="font-size:.9rem;"></i>
+        <select class="form-select form-select-sm" name="status" id="statusFilter" onchange="this.form.submit()" style="border-radius:9px;">
+          <option value="">All Statuses</option>
+          {% for value, label in status_choices %}
+            <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if current_status %}
+        <a href="{% url 'internal_claim_list' %}" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" style="border-radius:9px;font-size:.8rem;">
+          <i class="bi bi-x-lg"></i> Clear filter
+        </a>
+      {% endif %}
+      {% if current_status %}
+        <span class="badge ms-auto" style="background:#dbeafe;color:#1e40af;font-size:.72rem;padding:.35rem .75rem;border-radius:20px;font-weight:700;">
+          Showing: {{ current_status|capfirst }}
+        </span>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+{% if claims %}
+  {% if request.user.is_superuser or request.user.is_staff %}
+  <div class="claim-selection-bar" aria-label="Claim selection controls">
+    {% if request.user.is_superuser or request.user.is_staff %}
+    <button type="button" class="mode-btn active" id="singleSelectModeBtn" onclick="setClaimSelectionMode('manual')">
+      <i class="bi bi-check2-square"></i> Pick individually
+    </button>
+    <button type="button" class="mode-btn" id="selectAllShownBtn" onclick="selectAllVisibleClaims()">
+      <i class="bi bi-ui-checks"></i> Select all shown
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" style="border-radius:9px;font-size:.78rem;font-weight:700;" onclick="clearClaimSelection()">
+      Clear
+    </button>
+    {% endif %}
+    {% if request.user.is_superuser %}
+    <button type="button" class="btn btn-sm btn-danger" id="deleteSelectedClaimsBtn" style="border-radius:9px;font-size:.78rem;font-weight:700;display:none;" onclick="confirmDeleteSelectedClaims()">
+      <i class="bi bi-trash3 me-1"></i> Delete Selected
+    </button>
+    {% endif %}
+    <span class="claim-selection-count" id="claimSelectionCount">0 selected</span>
+  </div>
+  {% endif %}
+  <!-- Table -->
+  <div class="claims-table-wrap">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          {% if request.user.is_staff %}
+          <th class="select-col">
+            <input type="checkbox" id="selectAllClaimsCheckbox" title="Select all shown claims" onchange="toggleAllVisibleClaims(this.checked)">
+          </th>
+          {% endif %}
+          <th style="width:52px;"></th>
+          <th>Claim</th>
+          <th>Incident Date</th>
+          <th>Status</th>
+          <th>Opened By</th>
+          <th>Submitted</th>
+
+        </tr>
+      </thead>
+      <tbody id="claimsTableBody">
+        {% include 'claims/_internal_claim_rows.html' with claim_list=claims %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="text-muted small mt-3 ps-1">
+    Showing <strong>{{ claims|length }}</strong> of <strong>{{ total_claims }}</strong> claim{{ total_claims|pluralize }}{% if current_status %} filtered by <strong>{{ current_status|capfirst }}</strong>{% endif %}{% if search_query %} matching <strong>"{{ search_query }}"</strong>{% endif %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-4 d-flex justify-content-center" aria-label="Claims pagination">
+    <ul class="pagination pagination-sm mb-0" style="gap:.25rem;">
+      {% if page_obj.has_previous %}
+      <li class="page-item">
+        <a class="page-link rounded-3" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" style="border-color:var(--gray-200);color:var(--gray-700);">
+          <i class="bi bi-chevron-left"></i>
+        </a>
+      </li>
+      {% endif %}
+      {% for num in page_obj.paginator.page_range %}
+        {% if page_obj.number == num %}
+        <li class="page-item active">
+          <span class="page-link rounded-3" style="background:var(--primary);border-color:var(--primary);">{{ num }}</span>
+        </li>
+        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+        <li class="page-item">
+          <a class="page-link rounded-3" href="?page={{ num }}{% if current_status %}&status={{ current_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" style="border-color:var(--gray-200);color:var(--gray-700);">{{ num }}</a>
+        </li>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+      <li class="page-item">
+        <a class="page-link rounded-3" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" style="border-color:var(--gray-200);color:var(--gray-700);">
+          <i class="bi bi-chevron-right"></i>
+        </a>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+
+{% else %}
+  <div class="card-modern">
+    <div class="card-body text-center py-5">
+      <div style="width:64px;height:64px;border-radius:16px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;">
+        <i class="bi bi-inbox" style="font-size:1.8rem;color:var(--gray-300);"></i>
+      </div>
+      <h5 class="fw-bold mb-1">No claims found</h5>
+      <p class="text-muted mb-0">
+        {% if search_query %}
+          No claims match <strong>"{{ search_query }}"</strong>.
+          <a href="{% url 'internal_claim_list' %}">Clear search</a>
+        {% elif current_status %}
+          No claims match the <strong>{{ current_status }}</strong> filter.
+          <a href="{% url 'internal_claim_list' %}">Clear filter</a>
+        {% else %}
+          No claims have been submitted yet.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let claimSelectionMode = 'manual';
+  const selectedClaimIds = new Set();
+
+  function openClaim(url) { window.location.href = url; }
+
+  function getClaimCheckboxes() {
+    return Array.from(document.querySelectorAll('.claim-select-checkbox'));
+  }
+
+  function updateClaimSelectionUI() {
+    const count = selectedClaimIds.size;
+    const countEl = document.getElementById('claimSelectionCount');
+    if (countEl) countEl.textContent = count + ' selected';
+
+    const deleteBtn = document.getElementById('deleteSelectedClaimsBtn');
+    if (deleteBtn) {
+      deleteBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+
+    const allBox = document.getElementById('selectAllClaimsCheckbox');
+    const boxes = getClaimCheckboxes();
+    if (allBox) {
+      allBox.checked = boxes.length > 0 && boxes.every(box => selectedClaimIds.has(box.value));
+      allBox.indeterminate = boxes.some(box => selectedClaimIds.has(box.value)) && !allBox.checked;
+    }
+
+    document.getElementById('singleSelectModeBtn')?.classList.toggle('active', claimSelectionMode === 'manual');
+    document.getElementById('selectAllShownBtn')?.classList.toggle('active', claimSelectionMode === 'all');
+    boxes.forEach(box => {
+      box.checked = selectedClaimIds.has(box.value);
+      box.closest('tr')?.classList.toggle('claim-row-selected', box.checked);
+    });
+  }
+
+  function confirmDeleteSelectedClaims() {
+    const count = selectedClaimIds.size;
+    if (count === 0) return;
+    const message = `Permanently delete ${count} claim${count > 1 ? 's' : ''}?\n\nThis cannot be undone. All documents and images will also be removed.`;
+    if (confirm(message)) {
+      deleteSelectedClaims();
+    }
+  }
+
+  function deleteSelectedClaims() {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{% url 'bulk_delete_claims' %}';
+
+    const csrf = document.createElement('input');
+    csrf.type = 'hidden';
+    csrf.name = 'csrfmiddlewaretoken';
+    csrf.value = '{{ csrf_token }}';
+    form.appendChild(csrf);
+
+    selectedClaimIds.forEach(claimId => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'claim_ids';
+      input.value = claimId;
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  function setClaimSelectionMode(mode) {
+    claimSelectionMode = mode;
+    updateClaimSelectionUI();
+  }
+
+  function selectAllVisibleClaims() {
+    claimSelectionMode = 'all';
+    getClaimCheckboxes().forEach(box => selectedClaimIds.add(box.value));
+    updateClaimSelectionUI();
+  }
+
+  function toggleAllVisibleClaims(checked) {
+    claimSelectionMode = checked ? 'all' : 'manual';
+    getClaimCheckboxes().forEach(box => {
+      if (checked) selectedClaimIds.add(box.value);
+      else selectedClaimIds.delete(box.value);
+    });
+    updateClaimSelectionUI();
+  }
+
+  function clearClaimSelection() {
+    selectedClaimIds.clear();
+    claimSelectionMode = 'manual';
+    updateClaimSelectionUI();
+  }
+
+  document.addEventListener('change', function(e) {
+    if (!e.target.classList.contains('claim-select-checkbox')) return;
+    const claimId = e.target.value;
+    if (e.target.checked) selectedClaimIds.add(claimId);
+    else selectedClaimIds.delete(claimId);
+    updateClaimSelectionUI();
+  });
+
+  // Delete claim confirmation
+  function confirmDeleteClaim(deleteUrl, claimNumber) {
+    if (confirm(`Permanently delete claim ${claimNumber}?\n\nThis cannot be undone. All documents and images will also be removed.`)) {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = deleteUrl;
+      const csrf = document.createElement('input');
+      csrf.type = 'hidden';
+      csrf.name = 'csrfmiddlewaretoken';
+      csrf.value = '{{ csrf_token }}';
+      form.appendChild(csrf);
+      document.body.appendChild(form);
+      form.submit();
+    }
+  }
+
+  setInterval(() => {
+    fetch(window.location.href)
+      .then(r => r.text())
+      .then(html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const nb = doc.getElementById('claimsTableBody');
+        const ob = document.getElementById('claimsTableBody');
+        if (nb && ob && nb.innerHTML !== ob.innerHTML) {
+          ob.innerHTML = nb.innerHTML;
+          updateClaimSelectionUI();
+        }
+      }).catch(() => {});
+  }, 5000);
+</script>
+{% endblock %}

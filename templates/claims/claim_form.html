@@ -1,0 +1,1647 @@
+{% extends 'base.html' %}
+
+{% block title %}Submit Insurance Claim{% endblock %}
+
+{% block extra_css %}
+<style>
+:root {
+  --step-primary: #4361ee;
+  --step-success: #06d6a0;
+  --step-info: #4cc9f0;
+  --step-warning: #f8961e;
+  --step-secondary: #6c757d;
+  --step-danger: #ef476f;
+  --step-purple: #7209b7;
+  --step-dark: #1a1a2e;
+}
+
+/* ─────── Progress Bar ─────── */
+.form-progress {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255,255,255,.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0,0,0,.06);
+  padding: .75rem 0;
+  margin-bottom: 2rem;
+}
+.progress-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  max-width: 700px;
+  margin: 0 auto;
+}
+.step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: .85rem;
+  font-weight: 700;
+  color: #adb5bd;
+  background: #e9ecef;
+  transition: all .4s cubic-bezier(.4,0,.2,1);
+  flex-shrink: 0;
+  position: relative;
+}
+.step-dot.active {
+  color: #fff;
+  background: var(--step-primary);
+  box-shadow: 0 0 0 4px rgba(67,97,238,.2);
+  transform: scale(1.1);
+}
+.step-dot.done {
+  color: #fff;
+  background: #06d6a0;
+}
+.step-line {
+  flex: 1;
+  height: 3px;
+  background: #e9ecef;
+  margin: 0 6px;
+  border-radius: 2px;
+  transition: background .4s ease;
+  min-width: 12px;
+}
+.step-line.done { background: #06d6a0; }
+
+/* ─────── Section Cards ─────── */
+.section-card {
+  border: none;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06);
+  margin-bottom: 1.75rem;
+  overflow: hidden;
+  transition: box-shadow .3s ease;
+}
+.section-card:hover {
+  box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 8px 28px rgba(0,0,0,.1);
+}
+.section-card .card-header {
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: none;
+}
+.step-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: .9rem;
+  flex-shrink: 0;
+}
+.section-card .card-body { padding: 1.75rem 1.5rem; }
+
+/* ─────── Form Controls — unified look ─────── */
+.form-control,
+.form-select,
+input[type="text"],
+input[type="email"],
+input[type="number"],
+input[type="date"],
+input[type="file"],
+input[type="password"],
+textarea.form-control,
+select.form-select {
+  border-radius: 10px !important;
+  border: 1.5px solid #e2e8f0 !important;
+  padding: .7rem 1rem !important;
+  font-size: .9rem !important;
+  background: #fff !important;
+  color: #1e293b !important;
+  font-family: inherit !important;
+  transition: border-color .2s ease, box-shadow .2s ease !important;
+  width: 100%;
+  display: block;
+  line-height: 1.5;
+}
+
+input[type="file"].form-control {
+  padding: .55rem 1rem !important;
+  cursor: pointer;
+}
+
+textarea.form-control {
+  padding: .75rem 1rem !important;
+  resize: vertical;
+}
+
+.form-control:focus,
+.form-select:focus,
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="number"]:focus,
+input[type="date"]:focus,
+input[type="file"]:focus,
+textarea.form-control:focus,
+select.form-select:focus {
+  border-color: var(--step-primary) !important;
+  box-shadow: 0 0 0 3px rgba(67,97,238,.12) !important;
+  outline: none !important;
+  background: #fff !important;
+}
+
+.input-group .input-group-text {
+  border-radius: 10px 0 0 10px !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-right: none !important;
+  background: #f8fafc !important;
+  font-weight: 600;
+  font-size: .9rem;
+  color: #64748b;
+  padding: .7rem 1rem;
+}
+.input-group .form-control {
+  border-radius: 0 10px 10px 0 !important;
+  border-left: none !important;
+}
+.input-group:focus-within .input-group-text {
+  border-color: var(--step-primary) !important;
+}
+.input-group:focus-within .form-control {
+  border-color: var(--step-primary) !important;
+  box-shadow: none !important;
+}
+.input-group:focus-within {
+  box-shadow: 0 0 0 3px rgba(67,97,238,.12);
+  border-radius: 10px;
+}
+
+.form-label {
+  font-weight: 600;
+  font-size: .85rem;
+  color: #1e293b;
+  margin-bottom: .4rem;
+}
+.form-text { font-size: .78rem; color: #64748b; }
+
+/* ─────── File Upload ─────── */
+.file-upload-area {
+  border: 2px dashed #cbd5e1;
+  border-radius: 14px;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all .3s ease;
+  background: linear-gradient(135deg, #fafbff 0%, #f0f4ff 100%);
+}
+.file-upload-area:hover {
+  border-color: var(--step-primary);
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(67,97,238,.1);
+}
+.file-upload-area.dragover {
+  border-color: var(--step-primary);
+  background: linear-gradient(135deg, #e8eeff 0%, #dde6ff 100%);
+  transform: scale(1.01);
+}
+.file-upload-area .upload-icon {
+  font-size: 3rem;
+  color: var(--step-primary);
+  opacity: .7;
+  transition: opacity .3s;
+}
+.file-upload-area:hover .upload-icon { opacity: 1; }
+
+/* ─────── Image Previews ─────── */
+.accident-image-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px,1fr));
+  gap: .75rem;
+}
+.accident-preview-card {
+  position: relative;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.04);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.accident-preview-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0,0,0,.08);
+}
+.accident-preview-card img {
+  width: 100%;
+  height: 100px;
+  object-fit: cover;
+  display: block;
+}
+.preview-caption {
+  padding: .4rem .6rem;
+  font-size: .7rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #f8fafc;
+}
+/* Remove (×) button shown on every image/file preview card */
+.preview-remove-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15,23,42,.78);
+  color: #fff;
+  font-size: .8rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+}
+.preview-remove-btn:hover { background: #dc2626; transform: scale(1.08); }
+.preview-remove-btn:focus-visible { outline: 2px solid rgba(220,38,38,.45); outline-offset: 1px; }
+
+/* ─────── Alert Overrides ─────── */
+.alert { border: none; border-radius: 10px; border-left: 4px solid; animation: slideIn .3s ease; }
+@keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+
+/* ─────── Submit Button ─────── */
+.btn-submit {
+  background: linear-gradient(135deg, #4361ee 0%, #3a0ca3 100%);
+  border: none;
+  padding: .8rem 3rem;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: .01em;
+  transition: all .3s ease;
+  box-shadow: 0 4px 16px rgba(67,97,238,.3);
+}
+.btn-submit:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 28px rgba(67,97,238,.4);
+}
+.btn-submit:active { transform: translateY(-1px); }
+
+/* ─────── Invalid inputs styling ─────── */
+.form-control.is-invalid,
+.form-select.is-invalid,
+input[type="text"].is-invalid,
+input[type="email"].is-invalid,
+input[type="number"].is-invalid,
+input[type="date"].is-invalid,
+input[type="file"].is-invalid,
+textarea.form-control.is-invalid,
+select.form-select.is-invalid {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+}
+
+/* ─────── Responsive / Mobile ─────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 90px;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+/* Enforce ≥ 44px tap targets (WCAG) on all interactive form elements */
+.form-control,
+.form-select,
+input[type="text"],
+input[type="email"],
+input[type="number"],
+input[type="date"],
+input[type="file"],
+textarea.form-control,
+select.form-select,
+.input-group .input-group-text,
+.btn-close,
+.file-upload-area {
+  min-height: 44px;
+}
+button,
+.btn,
+a.btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-upload-area {
+  padding: 1.75rem 1rem;
+  touch-action: manipulation;
+}
+.file-upload-area .upload-icon {
+  font-size: 2.25rem;
+}
+.remove-preview {
+  min-width: 22px;
+  min-height: 22px;
+}
+
+@media (max-width: 576px) {
+  .step-dot { width: 28px; height: 28px; font-size: .7rem; min-height: 28px; min-width: 28px; }
+  .step-line { min-width: 6px; }
+  .section-card { margin-bottom: 1.25rem; }
+  .section-card .card-header { padding: .85rem 1rem; gap: .6rem; }
+  .section-card .card-body { padding: 1.25rem 1rem; }
+  .section-card h5 { font-size: 1rem; line-height: 1.3; }
+  .step-badge { width: 30px; height: 30px; font-size: .8rem; min-width: 30px; min-height: 30px; }
+  .accident-image-preview-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .btn-submit {
+    padding: .9rem 1.5rem;
+    width: 100%;
+    font-size: 1rem;
+  }
+  .d-flex.gap-3.justify-content-center {
+    flex-direction: column-reverse;
+    gap: .75rem !important;
+  }
+  .d-flex.gap-3.justify-content-center .btn {
+    width: 100%;
+  }
+}
+
+/* Landscape phones & small tablets: slightly tighter layout */
+@media (min-width: 577px) and (max-width: 991px) {
+  .accident-image-preview-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.file-preview-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .5rem;
+  }
+  .file-preview-wrap .preview-item {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .file-preview-wrap .preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .file-preview-wrap .preview-item .preview-doc {
+    font-size: .6rem;
+    color: #64748b;
+    text-align: center;
+    padding: 4px;
+    word-break: break-all;
+  }
+  .file-preview-wrap .preview-item .remove-preview {
+    position: absolute;
+    top: 2px; right: 2px;
+    background: rgba(239,68,68,.85);
+    border: none;
+    border-radius: 50%;
+    width: 16px; height: 16px;
+    font-size: .55rem;
+    color: #fff;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-lg-10 col-xl-9 mx-auto">
+
+    {% if messages %}{% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        <i class="bi {% if message.tags == 'success' %}bi-check-circle{% elif message.tags == 'error' %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %} me-2"></i>
+        {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}{% endif %}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">
+        {% for error in form.non_field_errors %}<div><i class="bi bi-exclamation-triangle me-2"></i>{{ error }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- ─────── Progress Bar ─────── -->
+    <div class="form-progress">
+      <div class="progress-steps" id="progressSteps">
+        <span class="step-dot active" data-step="1">1</span>
+        <span class="step-line" data-between="1-2"></span>
+        <span class="step-dot" data-step="2">2</span>
+        <span class="step-line" data-between="2-3"></span>
+        <span class="step-dot" data-step="3">3</span>
+        <span class="step-line" data-between="3-4"></span>
+        <span class="step-dot" data-step="4">4</span>
+        <span class="step-line" data-between="4-5"></span>
+        <span class="step-dot" data-step="5">5</span>
+        <span class="step-line" data-between="5-6"></span>
+        <span class="step-dot" data-step="6">6</span>
+        <span class="step-line" data-between="6-7"></span>
+        <span class="step-dot" data-step="7">7</span>
+        <span class="step-line" data-between="7-8"></span>
+        <span class="step-dot" data-step="8">8</span>
+        <span class="step-line" data-between="8-9"></span>
+        <span class="step-dot" data-step="9">9</span>
+      </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate id="claimForm">
+      {% csrf_token %}
+
+      <!-- ─── 1. Insured Information ─── -->
+      <div class="section-card card" data-section="1">
+        <div class="card-header" style="background:linear-gradient(135deg,#4361ee,#3a0ca3);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">1</span>
+          <div><h5 class="mb-0"><i class="bi bi-person-badge me-2"></i>Insured Information</h5></div>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="{{ form.first_name.id_for_label }}" class="form-label">First Name <span class="text-danger">*</span></label>
+              {{ form.first_name }}
+              {% if form.first_name.errors %}<div class="invalid-feedback d-block">{{ form.first_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.last_name.id_for_label }}" class="form-label">Last Name <span class="text-danger">*</span></label>
+              {{ form.last_name }}
+              {% if form.last_name.errors %}<div class="invalid-feedback d-block">{{ form.last_name.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-4">
+              <label for="{{ form.claimant_email.id_for_label }}" class="form-label">Email Address <span class="text-danger">*</span></label>
+              {{ form.claimant_email }}
+              {% if form.claimant_email.errors %}<div class="invalid-feedback d-block">{{ form.claimant_email.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.claimant_phone.id_for_label }}" class="form-label">Phone Number <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text">+260</span>
+                {{ form.claimant_phone }}
+              </div>
+              {% if form.claimant_phone.errors %}<div class="invalid-feedback d-block">{{ form.claimant_phone.errors.0 }}</div>{% endif %}
+              <div class="form-text">Enter 9 or 10 digits (e.g. 770732181 or 0970732181)</div>
+              <div id="phoneWarning" class="small mt-1 d-none" style="color:#ef4444;font-weight:600;"><i class="bi bi-exclamation-triangle me-1"></i>Please enter exactly 10 digits.</div>
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.nrc_number.id_for_label }}" class="form-label">NRC Number <span class="text-danger">*</span></label>
+              {{ form.nrc_number }}
+              {% if form.nrc_number.errors %}<div class="invalid-feedback d-block">{{ form.nrc_number.errors.0 }}</div>{% endif %}
+              <div class="form-text">e.g. 123456/78/1</div>
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-4">
+              <label for="{{ form.policy_number.id_for_label }}" class="form-label">Policy Number</label>
+              {{ form.policy_number }}
+              {% if form.policy_number.errors %}<div class="invalid-feedback d-block">{{ form.policy_number.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.cover_type.id_for_label }}" class="form-label">Cover Type</label>
+              {{ form.cover_type }}
+              {% if form.cover_type.errors %}<div class="invalid-feedback d-block">{{ form.cover_type.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.incident_date.id_for_label }}" class="form-label">Incident Date <span class="text-danger">*</span></label>
+              {{ form.incident_date }}
+              {% if form.incident_date.errors %}<div class="invalid-feedback d-block">{{ form.incident_date.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 2. Driver at the Time of the Accident ─── -->
+      <div class="section-card card" data-section="2">
+        <div class="card-header" style="background:linear-gradient(135deg,#f8961e,#f3722c);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">2</span>
+          <div><h5 class="mb-0"><i class="bi bi-person-lines-fill me-2"></i>Driver at the Time of the Accident</h5></div>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label for="{{ form.driver_first_name.id_for_label }}" class="form-label">First Name <span class="text-danger">*</span></label>
+              {{ form.driver_first_name }}
+              {% if form.driver_first_name.errors %}<div class="invalid-feedback d-block">{{ form.driver_first_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.driver_last_name.id_for_label }}" class="form-label">Last Name <span class="text-danger">*</span></label>
+              {{ form.driver_last_name }}
+              {% if form.driver_last_name.errors %}<div class="invalid-feedback d-block">{{ form.driver_last_name.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label for="{{ form.driver_license_class.id_for_label }}" class="form-label">License Class <span class="text-danger">*</span></label>
+              {{ form.driver_license_class }}
+              {% if form.driver_license_class.errors %}<div class="invalid-feedback d-block">{{ form.driver_license_class.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.driver_license_number.id_for_label }}" class="form-label">Driver's License Number <span class="text-danger">*</span></label>
+              {{ form.driver_license_number }}
+              {% if form.driver_license_number.errors %}<div class="invalid-feedback d-block">{{ form.driver_license_number.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 mt-3">
+              <h6 class="text-muted text-uppercase small fw-bold"><i class="bi bi-card-text me-1"></i> Driver's License Images</h6>
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.drivers_license_front.id_for_label }}" class="form-label">Driver's License (Front) <span class="text-danger">*</span></label>
+              {{ form.drivers_license_front }}
+              {% if form.drivers_license_front.errors %}<div class="invalid-feedback d-block">{{ form.drivers_license_front.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.drivers_license_back.id_for_label }}" class="form-label">Driver's License (Back) <span class="text-danger">*</span></label>
+              {{ form.drivers_license_back }}
+              {% if form.drivers_license_back.errors %}<div class="invalid-feedback d-block">{{ form.drivers_license_back.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-12 mt-3">
+              <div id="dlFileList"></div>
+              <div id="dlImagePreviewGrid" class="accident-image-preview-grid mt-3" style="grid-template-columns:repeat(2,1fr);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 3. Third Party Information ─── -->
+      <div class="section-card card" data-section="3">
+        <div class="card-header" style="background:linear-gradient(135deg,#06d6a0,#0284c7);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">3</span>
+          <div><h5 class="mb-0"><i class="bi bi-person me-2"></i>Third Party Information <span class="badge bg-white text-secondary fw-normal ms-2" style="font-size:.7rem;">Optional</span></h5></div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">Fill in the details below if the accident involved another person or vehicle. If this was a single-vehicle incident, you may skip this section.</p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="{{ form.third_party_first_name.id_for_label }}" class="form-label">First Name</label>
+              {{ form.third_party_first_name }}
+              {% if form.third_party_first_name.errors %}<div class="invalid-feedback d-block">{{ form.third_party_first_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.third_party_last_name.id_for_label }}" class="form-label">Last Name</label>
+              {{ form.third_party_last_name }}
+              {% if form.third_party_last_name.errors %}<div class="invalid-feedback d-block">{{ form.third_party_last_name.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-6">
+              <label for="{{ form.third_party_license_number.id_for_label }}" class="form-label">Driver's License Number</label>
+              {{ form.third_party_license_number }}
+              {% if form.third_party_license_number.errors %}<div class="invalid-feedback d-block">{{ form.third_party_license_number.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.third_party_insurer.id_for_label }}" class="form-label">Insurer</label>
+              {{ form.third_party_insurer }}
+              {% if form.third_party_insurer.errors %}<div class="invalid-feedback d-block">{{ form.third_party_insurer.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-6">
+              <label for="{{ form.third_party_policy_number.id_for_label }}" class="form-label">Policy Number</label>
+              {{ form.third_party_policy_number }}
+              {% if form.third_party_policy_number.errors %}<div class="invalid-feedback d-block">{{ form.third_party_policy_number.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.third_party_policy_type.id_for_label }}" class="form-label">Policy Type</label>
+              {{ form.third_party_policy_type }}
+              {% if form.third_party_policy_type.errors %}<div class="invalid-feedback d-block">{{ form.third_party_policy_type.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          <hr class="my-4">
+          <h6 class="text-muted text-uppercase small fw-bold mb-3"><i class="bi bi-person-badge me-1"></i> Third Party Driver's License</h6>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="{{ form.third_party_drivers_license_front.id_for_label }}" class="form-label">Driver's License (Front)</label>
+              {{ form.third_party_drivers_license_front }}
+              {% if form.third_party_drivers_license_front.errors %}<div class="invalid-feedback d-block">{{ form.third_party_drivers_license_front.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.third_party_drivers_license_back.id_for_label }}" class="form-label">Driver's License (Back)</label>
+              {{ form.third_party_drivers_license_back }}
+              {% if form.third_party_drivers_license_back.errors %}<div class="invalid-feedback d-block">{{ form.third_party_drivers_license_back.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-12 mt-3">
+              <div id="tpFileList" class="mt-3"></div>
+              <div id="tpImagePreviewGrid" class="accident-image-preview-grid mt-3"></div>
+            </div>
+          </div>
+
+          <hr class="my-4">
+          <h6 class="text-muted text-uppercase small fw-bold mb-3"><i class="bi bi-car-front me-1"></i> Third Party Vehicle Details</h6>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="{{ form.third_party_car_registration_number.id_for_label }}" class="form-label">Registration Number</label>
+              {{ form.third_party_car_registration_number }}
+              {% if form.third_party_car_registration_number.errors %}<div class="invalid-feedback d-block">{{ form.third_party_car_registration_number.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.third_party_car_make.id_for_label }}" class="form-label">Car Make</label>
+              {{ form.third_party_car_make }}
+              {% if form.third_party_car_make.errors %}<div class="invalid-feedback d-block">{{ form.third_party_car_make.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-4">
+              <label for="{{ form.third_party_car_model.id_for_label }}" class="form-label">Car Model</label>
+              {{ form.third_party_car_model }}
+              {% if form.third_party_car_model.errors %}<div class="invalid-feedback d-block">{{ form.third_party_car_model.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-6">
+              <label for="{{ form.third_party_car_year.id_for_label }}" class="form-label">Car Year</label>
+              {{ form.third_party_car_year }}
+              {% if form.third_party_car_year.errors %}<div class="invalid-feedback d-block">{{ form.third_party_car_year.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.third_party_vehicle_value.id_for_label }}" class="form-label">Vehicle Value</label>
+              {{ form.third_party_vehicle_value }}
+              {% if form.third_party_vehicle_value.errors %}<div class="invalid-feedback d-block">{{ form.third_party_vehicle_value.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-3">
+            <div class="col-md-12">
+              <label for="{{ form.third_party_is_hire_purchase.id_for_label }}" class="form-label">Is Vehicle subject to hire purchase or loan agreement?</label>
+              {{ form.third_party_is_hire_purchase }}
+              {% if form.third_party_is_hire_purchase.errors %}<div class="invalid-feedback d-block">{{ form.third_party_is_hire_purchase.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div id="hire_purchase_section" class="mt-3" style="display:none;">
+            <div class="row g-3">
+              <div class="col-md-12">
+                <label for="{{ form.third_party_hire_purchase_details.id_for_label }}" class="form-label fw-semibold">If Yes, give details</label>
+                {{ form.third_party_hire_purchase_details }}
+                {% if form.third_party_hire_purchase_details.errors %}<div class="invalid-feedback d-block">{{ form.third_party_hire_purchase_details.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-12">
+                <label for="{{ form.third_party_registered_name.id_for_label }}" class="form-label fw-semibold">In whose name is the vehicle registered?</label>
+                {{ form.third_party_registered_name }}
+                {% if form.third_party_registered_name.errors %}<div class="invalid-feedback d-block">{{ form.third_party_registered_name.errors.0 }}</div>{% endif %}
+              </div>
+              <div class="col-md-12">
+                <label for="{{ form.third_party_white_book.id_for_label }}" class="form-label fw-semibold">Attach White Book</label>
+                <div class="form-text mb-2">Upload a photo or scan of the white book (JPEG, PNG, GIF)</div>
+                {{ form.third_party_white_book }}
+                {% if form.third_party_white_book.errors %}<div class="invalid-feedback d-block">{{ form.third_party_white_book.errors.0 }}</div>{% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 4. Police Report & Photos ─── -->
+      <div class="section-card card" data-section="4">
+        <div class="card-header" style="background:linear-gradient(135deg,#7209b7,#560bad);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">4</span>
+          <div><h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>Police Report &amp; Photos</h5></div>
+        </div>
+        <div class="card-body">
+          <div class="row g-3 mb-4 pb-4 border-bottom">
+            <div class="col-md-12">
+              <label for="{{ form.police_report.id_for_label }}" class="form-label">Police Report Image <span class="text-danger">*</span></label>
+              <div class="form-text mb-2">Upload a photo or scan of the police report (JPEG, PNG, GIF)</div>
+              {{ form.police_report }}
+              <div id="policeReportPreviewGrid" class="single-file-preview-grid mt-3"></div>
+              {% if form.police_report.errors %}<div class="invalid-feedback d-block">{{ form.police_report.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Accident Images <span class="text-danger">*</span></label>
+            <div class="form-text mb-2">Upload accident photos for evidence (JPEG, PNG, GIF — max 20MB each, up to 5 images)</div>
+            <input type="file" name="images" id="accidentImagesInput" class="form-control" accept="image/*" multiple>
+            <div id="fileList" class="mt-3"></div>
+            <div id="imagePreviewGrid" class="accident-image-preview-grid mt-3"></div>
+            {% if form.images.errors %}<div class="invalid-feedback d-block">{{ form.images.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="mt-4 p-3 rounded-3 d-flex align-items-center gap-3" style="background:#fff7ed;border:1.5px solid #fed7aa;">
+            <div>
+              <div class="fw-semibold" style="font-size:.88rem;color:#9a3412;">Mark Damaged Parts</div>
+              <div class="text-muted" style="font-size:.78rem;">Use our interactive diagram to select which parts of the vehicle were damaged.</div>
+              <div id="damagedPartsPreview" class="d-flex flex-wrap gap-1 mt-2"></div>
+            </div>
+            <a href="#" id="openDiagramPage"
+               class="btn btn-sm ms-auto d-flex align-items-center gap-2 fw-semibold"
+               style="background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;border-radius:10px;padding:.5rem 1.1rem;white-space:nowrap;text-decoration:none;"
+               onclick="openDiagramTab(); return false;">
+              <i class="bi bi-tools"></i> Select Damaged Parts
+            </a>
+          </div>
+          {{ form.damaged_parts }}
+          <input type="hidden" name="damaged_parts" id="id_damaged_parts" value="[]">
+        </div>
+      </div>
+
+      <!-- ─── 5. Garage Quotations ─── -->
+      <div class="section-card card" data-section="5">
+        <div class="card-header" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">5</span>
+          <div><h5 class="mb-0"><i class="bi bi-receipt me-2"></i>Garage Quotations</h5></div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">Upload a quotation from a garage for vehicle repair costs.</p>
+          <div class="row g-3">
+            <div class="col-md-12">
+              <label class="form-label">Garage Quotations <span class="badge bg-secondary fw-normal">Optional</span></label>
+              <div class="form-text mb-2">Upload up to 5 quotations from garages (JPEG, PNG, GIF, PDF). At least 1 is recommended.</div>
+              <input type="file"
+                     name="garage_quotation_extra"
+                     id="id_garage_quotation_extra"
+                     class="form-control"
+                     accept="image/*,.pdf"
+                     multiple>
+              <div id="garageQuotationPreviewGrid" class="single-file-preview-grid mt-3"></div>
+              <div id="garageQuotationError" class="invalid-feedback d-block" style="display:none!important;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 6. Other Property Damaged ─── -->
+      <div class="section-card card" data-section="6">
+        <div class="card-header" style="background:linear-gradient(135deg,#d97706,#b45309);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">6</span>
+          <div><h5 class="mb-0"><i class="bi bi-building-exclamation me-2"></i>Other Property Damaged</h5></div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">If any property other than the vehicles involved was damaged (e.g. buildings, fences), provide details below.</p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="{{ form.other_property_type.id_for_label }}" class="form-label">Type of Property <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.other_property_type }}
+              {% if form.other_property_type.errors %}<div class="invalid-feedback d-block">{{ form.other_property_type.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.other_property_estimated_cost.id_for_label }}" class="form-label">Estimated Cost (ZMW) <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.other_property_estimated_cost }}
+              {% if form.other_property_estimated_cost.errors %}<div class="invalid-feedback d-block">{{ form.other_property_estimated_cost.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-12">
+              <label for="{{ form.other_property_nature_of_damage.id_for_label }}" class="form-label">Nature of Damage <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.other_property_nature_of_damage }}
+              {% if form.other_property_nature_of_damage.errors %}<div class="invalid-feedback d-block">{{ form.other_property_nature_of_damage.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-12">
+              <label for="{{ form.other_property_image.id_for_label }}" class="form-label">Damage Images <span class="badge bg-secondary fw-normal">Optional</span></label>
+              <div class="form-text mb-2">Upload photos of the damaged property (JPEG, PNG, GIF)</div>
+              {{ form.other_property_image }}
+              <div id="otherPropertyImagePreviewGrid" class="single-file-preview-grid mt-3"></div>
+              {% if form.other_property_image.errors %}<div class="invalid-feedback d-block">{{ form.other_property_image.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 7. Personal Injuries ─── -->
+      <div class="section-card card" data-section="7">
+        <div class="card-header" style="background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">7</span>
+          <div><h5 class="mb-0"><i class="bi bi-heart-pulse me-2"></i>Personal Injuries</h5></div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">Provide details of any personal injuries sustained by the insured or their passengers.</p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="{{ form.personal_injury_first_name.id_for_label }}" class="form-label">First Name <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.personal_injury_first_name }}
+              {% if form.personal_injury_first_name.errors %}<div class="invalid-feedback d-block">{{ form.personal_injury_first_name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.personal_injury_last_name.id_for_label }}" class="form-label">Last Name <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.personal_injury_last_name }}
+              {% if form.personal_injury_last_name.errors %}<div class="invalid-feedback d-block">{{ form.personal_injury_last_name.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-12">
+              <label for="{{ form.personal_injury_nature.id_for_label }}" class="form-label">Nature of Injury <span class="badge bg-secondary fw-normal">Optional</span></label>
+              {{ form.personal_injury_nature }}
+              {% if form.personal_injury_nature.errors %}<div class="invalid-feedback d-block">{{ form.personal_injury_nature.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="row g-3 mt-1">
+            <div class="col-md-12">
+              <label for="{{ form.personal_injury_medical_report.id_for_label }}" class="form-label">Medical Reports / Death Record <span class="badge bg-secondary fw-normal">Optional</span></label>
+              <div class="form-text mb-2">Upload medical report or death record (JPEG, PNG, GIF, PDF)</div>
+              {{ form.personal_injury_medical_report }}
+              <div id="medReportPreviewGrid" class="single-file-preview-grid mt-3"></div>
+              {% if form.personal_injury_medical_report.errors %}<div class="invalid-feedback d-block">{{ form.personal_injury_medical_report.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 8. Incident Details ─── -->
+      <div class="section-card card" data-section="8">
+        <div class="card-header" style="background:linear-gradient(135deg,#6c757d,#343a40);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">8</span>
+          <div><h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Incident Details</h5></div>
+        </div>
+        <div class="card-body">
+          <label for="{{ form.narrative.id_for_label }}" class="form-label">Detailed Narrative <span class="text-danger">*</span></label>
+          <div class="form-text mb-2">Provide a comprehensive account of what happened</div>
+          <div class="rounded-3 p-3 mb-3" style="background:#fffbeb;border:1.5px solid #f59e0b;">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <i class="bi bi-exclamation-triangle-fill text-warning" style="font-size:1rem;"></i>
+              <span class="fw-bold" style="font-size:.85rem;color:#92400e;">Your description must include all of the following:</span>
+            </div>
+            <ul class="mb-2 ps-3" style="font-size:.82rem;color:#78350f;line-height:1.9;">
+              <li><strong>Speed of vehicle</strong> at the time of the incident</li>
+              <li><strong>Warning given by your driver</strong> (e.g. horn, brakes, hazards, none)</li>
+              <li><strong>Type of road surface</strong> (e.g. tarred, gravel, dirt, wet, icy)</li>
+              <li><strong>Date</strong> of the incident</li>
+              <li><strong>Time</strong> of the incident</li>
+            </ul>
+            <div class="d-flex align-items-center gap-2 pt-1" style="border-top:1px solid #fde68a;">
+              <i class="bi bi-info-circle-fill" style="font-size:.78rem;color:#b45309;flex-shrink:0;"></i>
+              <span style="font-size:.75rem;color:#b45309;">Lack of any of this information may result in your claim being <strong>rejected</strong>.</span>
+            </div>
+          </div>
+          <div class="alert alert-info bg-light border-info d-flex align-items-center mb-3 p-2">
+            <i class="bi bi-robot fs-5 text-info me-3"></i>
+            <div class="small text-muted"><strong>AI Processing Notice:</strong> The details provided may be analyzed by AI systems to assist in evaluating your claim. Please ensure your account is factual and accurate.</div>
+          </div>
+          {{ form.narrative }}
+          {% if form.narrative.errors %}<div class="invalid-feedback d-block">{{ form.narrative.errors.0 }}</div>{% endif %}
+
+          {# ── Warning signs (optional checkbox group, stored as a JSON list) ── #}
+          <div class="mt-4">
+            <label class="form-label fw-semibold">Warning Signs <span class="text-muted small fw-normal">(tick all that applied at the time of the incident — optional)</span></label>
+            <div class="form-text mb-2">Select any road conditions or situations that were present when the accident happened.</div>
+            <div class="row g-2">
+              {% for choice in form.warning_signs %}
+              <div class="col-md-6 col-lg-4">
+                <div class="form-check">
+                  {{ choice.tag }}
+                  <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            {% if form.warning_signs.errors %}
+            <div class="invalid-feedback d-block">{{ form.warning_signs.errors.0 }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── 9. Declaration ─── -->
+      <div class="section-card card" data-section="9">
+        <div class="card-header" style="background:linear-gradient(135deg,#1e3a5f,#0f2238);color:#fff;">
+          <span class="step-badge" style="background:rgba(255,255,255,.2);color:#fff;">9</span>
+          <div><h5 class="mb-0"><i class="bi bi-pen me-2"></i>Declaration</h5></div>
+        </div>
+        <div class="card-body">
+          <div class="rounded-3 p-4 mb-4" style="background:#f8fafc;border:1.5px solid #cbd5e1;">
+            <p class="mb-2" style="font-size:.92rem;line-height:1.85;color:#1e293b;">
+              I/We declare that the information given is true and complete, and agree to provide further details if requested.
+              Any false statement or concealment of facts will render this claim void and forfeit all rights to compensation,
+              for this or any future incident.
+            </p>
+            <p class="mb-0" style="font-size:.82rem;line-height:1.7;color:#475569;">
+              <i class="bi bi-pen-fill me-1" style="color:#1e3a5f;"></i>
+              <strong>Electronic Signature Notice:</strong> Ticking the checkbox below constitutes your electronic signature
+              and carries the same legal effect as a handwritten signature. By ticking the box you acknowledge that you
+              have read, understood, and agreed to the declaration above.
+            </p>
+          </div>
+          <div id="declarationErrorMsg" class="alert alert-danger py-2 mb-3 d-none" role="alert" style="font-size:.85rem;">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>You must accept the declaration before submitting your claim.
+          </div>
+          <div class="form-check" style="padding-left:2rem;">
+            <input class="form-check-input" type="checkbox" id="declarationCheckbox"
+                   style="width:1.2rem;height:1.2rem;margin-top:.15rem;cursor:pointer;"
+                   onmousedown="return handleDeclarationMouseDown(event);"
+                   onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();handleDeclarationMouseDown(event);}">
+            <label class="form-check-label fw-semibold ms-2" for="declarationCheckbox" style="font-size:.9rem;cursor:pointer;color:#1e293b;">
+              I agree to the above declaration and confirm that all information provided is true and accurate.
+              <span style="color:#64748b;font-weight:400;"> — ticking this box serves as my electronic signature.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── Submit ─── -->
+      <div class="d-flex gap-3 justify-content-center mb-5 mt-4">
+        <button type="submit" class="btn btn-submit btn-lg px-5 text-white">
+          <i class="bi bi-check-circle me-2"></i>Submit Claim
+        </button>
+        <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-lg px-4" style="border-radius:12px;">
+          <i class="bi bi-x-circle me-2"></i>Cancel
+        </a>
+      </div>
+
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+  /* ───── Declaration checkbox ───── */
+  window.handleDeclarationMouseDown = function(event) {
+    var checkbox = document.getElementById('declarationCheckbox');
+    if (checkbox.checked) { return true; }
+    event.preventDefault();
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        title: 'Confirm Electronic Signature',
+        html: `
+          <div style="text-align:left;line-height:1.7;font-size:.9rem;color:#1e293b;">
+            <p>By ticking this box you confirm that:</p>
+            <ul style="padding-left:1.2rem;margin:.5rem 0;">
+              <li>You have read and understood the declaration above.</li>
+              <li>All information provided in this claim is true and accurate.</li>
+              <li><strong>This tick constitutes your electronic signature</strong> and has the same legal effect as a handwritten signature.</li>
+            </ul>
+            <p style="color:#64748b;font-size:.82rem;">Are you sure you want to use your electronic signature?</p>
+          </div>`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, I confirm',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#1e3a5f',
+        cancelButtonColor: '#64748b',
+        reverseButtons: true,
+        focusCancel: true,
+      }).then(function(result) {
+        if (result.isConfirmed) {
+          checkbox.checked = true;
+          var err = document.getElementById('declarationErrorMsg');
+          if (err) err.classList.add('d-none');
+        }
+      });
+    } else {
+      var confirmed = confirm(
+        'By ticking this box you confirm that all information is true and accurate, ' +
+        'and that this tick constitutes your electronic signature.\n\nAre you sure?'
+      );
+      if (confirmed) {
+        checkbox.checked = true;
+        var err = document.getElementById('declarationErrorMsg');
+        if (err) err.classList.add('d-none');
+      }
+    }
+    return false;
+  };
+
+  /* ───── Real-time validation ───── */
+  (function () {
+    const today = new Date().toISOString().split('T')[0];
+
+    function setError(field, msg) {
+      field.classList.toggle('is-invalid', !!msg);
+      field.classList.toggle('is-valid', !msg && field.value.trim() !== '');
+      let fb = field.nextElementSibling;
+      if (!fb || !fb.classList.contains('rt-feedback')) {
+        fb = document.createElement('div');
+        fb.className = 'invalid-feedback rt-feedback';
+        field.insertAdjacentElement('afterend', fb);
+      }
+      fb.textContent = msg || '';
+      fb.style.display = msg ? 'block' : 'none';
+    }
+
+    const validators = {
+      first_name: v => v.trim() ? '' : 'First name is required.',
+      last_name:  v => v.trim() ? '' : 'Last name is required.',
+      claimant_email: v => {
+        if (!v.trim()) return 'Email is required.';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Enter a valid email address.';
+        return '';
+      },
+      claimant_phone: v => {
+        const digits = v.replace(/\D/g, '');
+        if (!digits) return 'Phone number is required.';
+        if (digits.length > 10) return 'Phone number cannot exceed 10 digits.';
+        if (digits.length < 9) return `Phone number must be 9 or 10 digits (${digits.length} entered).`;
+        return '';
+      },
+      nrc_number: v => {
+        if (!v.trim()) return 'NRC number is required.';
+        if (!/^\d{6}\/\d{2}\/\d$/.test(v.trim())) return 'NRC format must be 123456/78/1.';
+        return '';
+      },
+      car_registration_number: v => {
+        if (!v.trim()) return '';
+        if (!/^[A-Za-z]{3}\s?\d{4}$/.test(v.trim())) return 'Format must be 3 letters + 4 numbers (e.g. ABC 1234).';
+        return '';
+      },
+      driver_license_number: v => {
+        if (!v.trim()) return '';
+        const digits = v.replace(/\D/g, '');
+        if (digits.length !== 10) return `Driver's License Number must be exactly 10 digits (${digits.length}/10).`;
+        return '';
+      },
+      car_year: v => {
+        if (!v) return '';
+        const yr = parseInt(v);
+        if (isNaN(yr) || yr < 1900 || yr > 2100) return 'Enter a valid year (1900–2100).';
+        return '';
+      },
+      third_party_car_year: v => {
+        if (!v) return '';
+        const yr = parseInt(v);
+        if (isNaN(yr) || yr < 1900 || yr > 2100) return 'Enter a valid year (1900–2100).';
+        return '';
+      },
+      incident_date: v => {
+        if (!v) return 'Incident date is required.';
+        if (v > today) return 'Incident date cannot be in the future.';
+        return '';
+      },
+      narrative: v => {
+        if (!v.trim()) return 'Please provide a detailed description of the incident.';
+        if (v.trim().length < 50) return `Please provide more detail (${v.trim().length}/50 characters minimum).`;
+        return '';
+      },
+      other_property_estimated_cost: v => {
+        if (!v) return '';
+        if (parseFloat(v) < 0) return 'Cost cannot be negative.';
+        return '';
+      },
+      third_party_vehicle_value: v => {
+        if (!v) return '';
+        if (parseFloat(v) < 0) return 'Value cannot be negative.';
+        return '';
+      },
+    };
+
+    function validateFileSize(input) {
+      if (!input.files || !input.files.length) return '';
+      for (const f of input.files) {
+        if (f.size > 20 * 1024 * 1024) return `File "${f.name}" exceeds the 20MB limit.`;
+      }
+      return '';
+    }
+
+    document.querySelectorAll('#claimForm input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]), #claimForm select, #claimForm textarea').forEach(field => {
+      if (!field.name) return;
+      const validate = validators[field.name];
+      if (!validate) return;
+      const run = () => setError(field, validate(field.value));
+      field.addEventListener('blur', run);
+      field.addEventListener('input', () => {
+        if (field.classList.contains('is-invalid')) run();
+        else if (field.value.trim()) field.classList.add('is-valid');
+      });
+    });
+
+    document.querySelectorAll('#claimForm input[type="file"]').forEach(input => {
+      input.addEventListener('change', () => {
+        const err = validateFileSize(input);
+        setError(input, err);
+      });
+    });
+
+    const narrative = document.querySelector('[name="narrative"]');
+    if (narrative) {
+      const counter = document.createElement('div');
+      counter.className = 'form-text mt-1';
+      counter.style.textAlign = 'right';
+      narrative.insertAdjacentElement('afterend', counter);
+      narrative.addEventListener('input', () => {
+        const len = narrative.value.trim().length;
+        counter.textContent = `${len} character${len !== 1 ? 's' : ''} (minimum 50)`;
+        counter.style.color = len >= 50 ? '#16a34a' : '#ef4444';
+      });
+    }
+
+    const phone = document.querySelector('[name="claimant_phone"]');
+    if (phone) {
+      phone.addEventListener('input', () => {
+        const digits = phone.value.replace(/\D/g, '');
+        const count = digits.length;
+        if (count > 0 && (count < 9 || count > 10)) {
+          phone.classList.add('is-invalid');
+          phone.classList.remove('is-valid');
+        } else if (count >= 9 && count <= 10) {
+          phone.classList.remove('is-invalid');
+          phone.classList.add('is-valid');
+        }
+      });
+    }
+  })();
+
+  /* ───── Scroll to first server-side error ───── */
+  (function() {
+    const invalidFeedbacks = document.querySelectorAll('.invalid-feedback.d-block');
+    const firstErrorField = invalidFeedbacks[0]?.closest('.row')?.querySelector('input, select, textarea') ||
+                            invalidFeedbacks[0]?.closest('.col-md-12')?.querySelector('input, select, textarea') ||
+                            invalidFeedbacks[0]?.previousElementSibling;
+    if (firstErrorField) {
+      firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstErrorField.focus();
+    }
+    invalidFeedbacks.forEach(feedback => {
+      const field = feedback.previousElementSibling ||
+                    feedback.closest('.row').querySelector('input, select, textarea') ||
+                    feedback.closest('.col-md-12').querySelector('input, select, textarea');
+      if (field) field.classList.add('is-invalid');
+    });
+  })();
+
+  /* ───── Progress bar ───── */
+  const sections = document.querySelectorAll('[data-section]');
+  const dots = document.querySelectorAll('[data-step]');
+  const lines = document.querySelectorAll('[data-between]');
+
+  function updateProgress() {
+    let maxDone = 0;
+    sections.forEach(sec => {
+      const rect = sec.getBoundingClientRect();
+      const num = parseInt(sec.dataset.section);
+      if (rect.top < window.innerHeight * 0.6) maxDone = Math.max(maxDone, num);
+    });
+    dots.forEach(d => {
+      const n = parseInt(d.dataset.step);
+      d.classList.toggle('active', n === maxDone);
+      d.classList.toggle('done', n < maxDone);
+    });
+    lines.forEach(l => {
+      const nums = l.dataset.between.split('-').map(Number);
+      l.classList.toggle('done', nums[1] <= maxDone);
+    });
+  }
+  window.addEventListener('scroll', updateProgress);
+  setTimeout(updateProgress, 200);
+
+  /* ───── Unified file preview system ───── */
+  var ALL_URLS = {};
+
+  function revokeUrlsFor(field) {
+    if (!ALL_URLS[field]) return;
+    ALL_URLS[field].forEach(function(u) { try { URL.revokeObjectURL(u); } catch(e){} });
+    ALL_URLS[field] = [];
+  }
+
+  /* Remove a single file from a multi-file <input> by rebuilding its FileList
+     via DataTransfer. Falls back to clearing the whole input on browsers that
+     don't support DataTransfer items (so the user can always remove a file). */
+  function removeFileAtIndex(input, idx) {
+    if (!input || !input.files) return;
+    try {
+      var dt = new DataTransfer();
+      Array.prototype.forEach.call(input.files, function(f, i) {
+        if (i !== idx) dt.items.add(f);
+      });
+      input.files = dt.files;
+    } catch (e) {
+      input.value = '';
+    }
+  }
+
+  function makeCard(file, caption, onRemove) {
+    var card = document.createElement('div');
+    card.className = 'accident-preview-card';
+    if (onRemove) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preview-remove-btn';
+      btn.setAttribute('aria-label', 'Remove ' + (caption || file.name || 'image'));
+      btn.title = 'Remove';
+      btn.innerHTML = '<i class="bi bi-x-lg"></i>';
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        onRemove();
+      });
+      card.appendChild(btn);
+    }
+    if (file.type && file.type.startsWith('image/')) {
+      var img = document.createElement('img');
+      img.alt = caption || file.name || 'Preview';
+      img.loading = 'eager';
+      img.onerror = function() {
+        card.innerHTML = '';
+        var doc = document.createElement('div');
+        doc.className = 'preview-doc-fallback';
+        doc.innerHTML = '<i class="bi bi-file-earmark-image" style="font-size:2rem;color:#94a3b8;display:block;margin-bottom:.4rem;"></i>' +
+          '<div style="font-size:.7rem;color:#64748b;padding:.4rem 0 0;">' + (caption || file.name || 'Image') + '</div>';
+        card.appendChild(doc);
+      };
+      try {
+        var url = URL.createObjectURL(file);
+        img.src = url;
+        card.appendChild(img);
+        return { card: card, img: img, url: url, usedUrl: true };
+      } catch(e) {
+        card.innerHTML = '';
+        var doc2 = document.createElement('div');
+        doc2.className = 'preview-doc-fallback';
+        doc2.innerHTML = '<i class="bi bi-file-earmark-image" style="font-size:2rem;color:#94a3b8;display:block;margin-bottom:.4rem;"></i>' +
+          '<div style="font-size:.7rem;color:#64748b;padding:.4rem 0 0;">' + (caption || file.name || 'Image') + '</div>';
+        card.appendChild(doc2);
+        return { card: card, usedUrl: false };
+      }
+    } else {
+      var doc = document.createElement('div');
+      doc.className = 'preview-doc-fallback';
+      doc.innerHTML = '<i class="bi bi-file-earmark-text" style="font-size:2rem;color:#3b82f6;display:block;margin-bottom:.4rem;"></i>' +
+        '<div style="font-size:.7rem;color:#64748b;padding:.4rem 0 0;word-break:break-word;">' + (caption || file.name || 'File') + '</div>';
+      card.appendChild(doc);
+      return { card: card, usedUrl: false };
+    }
+  }
+
+  function renderGrid(gridId, fieldName, filesWithLabels, onRemove) {
+    var grid = document.getElementById(gridId);
+    if (!grid) return;
+    revokeUrlsFor(fieldName);
+    grid.innerHTML = '';
+    if (!filesWithLabels || !filesWithLabels.length) return;
+    filesWithLabels.forEach(function(entry, idx) {
+      var result = makeCard(entry.file, entry.label, onRemove ? function() { onRemove(entry, idx); } : null);
+      if (result.usedUrl && result.url) {
+        if (!ALL_URLS[fieldName]) ALL_URLS[fieldName] = [];
+        ALL_URLS[fieldName].push(result.url);
+      }
+      var caption = document.createElement('div');
+      caption.className = 'preview-caption';
+      caption.textContent = entry.label || entry.file.name || 'Preview';
+      result.card.appendChild(caption);
+      grid.appendChild(result.card);
+    });
+  }
+
+  /* ── 1. Accident Images ── */
+  var accidentImagesInput = document.getElementById('accidentImagesInput');
+  var fileList = document.getElementById('fileList');
+
+  function updateAccidentPreviews() {
+    fileList.innerHTML = '';
+    revokeUrlsFor('images');
+    var files = Array.from(accidentImagesInput && accidentImagesInput.files || []);
+    if (files.length > 5) {
+      fileList.innerHTML = '<div class="alert alert-danger mb-0 py-2"><i class="bi bi-exclamation-triangle me-2"></i>Maximum 5 accident images allowed. Please remove ' + (files.length - 5) + ' image(s) and try again.</div>';
+      accidentImagesInput.value = '';
+      return;
+    }
+    if (files.length) {
+      var badge = document.createElement('div');
+      badge.className = 'alert alert-success mb-0 py-2';
+      badge.innerHTML = '<i class="bi bi-check-circle me-2"></i><strong>' + files.length + '</strong> of 5 image(s) selected';
+      fileList.appendChild(badge);
+    }
+    renderGrid('imagePreviewGrid', 'images', files.map(function(f) { return { file: f, label: f.name }; }), function(entry, idx) {
+      removeFileAtIndex(accidentImagesInput, idx);
+      accidentImagesInput.dispatchEvent(new Event('change'));
+    });
+  }
+  if (accidentImagesInput) accidentImagesInput.addEventListener('change', updateAccidentPreviews);
+
+  /* ── 2. Driver's License — FIXED: getElementById instead of querySelector ── */
+  var dlFrontInput = document.getElementById('id_drivers_license_front');
+  var dlBackInput  = document.getElementById('id_drivers_license_back');
+  var dlFileList   = document.getElementById('dlFileList');
+
+  function updateDLPreviews() {
+    if (dlFileList) dlFileList.innerHTML = '';
+    var files = [];
+    if (dlFrontInput && dlFrontInput.files && dlFrontInput.files[0])
+      files.push({ file: dlFrontInput.files[0], label: "Driver's License (Front)", input: dlFrontInput });
+    if (dlBackInput && dlBackInput.files && dlBackInput.files[0])
+      files.push({ file: dlBackInput.files[0], label: "Driver's License (Back)", input: dlBackInput });
+    if (files.length && dlFileList) {
+      var badge = document.createElement('div');
+      badge.className = 'alert alert-success mb-0 py-2';
+      badge.innerHTML = '<i class="bi bi-check-circle me-2"></i><strong>' + files.length + '</strong> driver\'s license image' + (files.length > 1 ? 's' : '') + ' selected';
+      dlFileList.appendChild(badge);
+    }
+    renderGrid('dlImagePreviewGrid', 'drivers_license', files, function(entry) {
+      entry.input.value = '';
+      entry.input.dispatchEvent(new Event('change'));
+    });
+  }
+  if (dlFrontInput) dlFrontInput.addEventListener('change', updateDLPreviews);
+  if (dlBackInput)  dlBackInput.addEventListener('change', updateDLPreviews);
+
+  /* ── 3. Third Party License — FIXED: getElementById instead of querySelector ── */
+  var tpFrontInput = document.getElementById('id_third_party_drivers_license_front');
+  var tpBackInput  = document.getElementById('id_third_party_drivers_license_back');
+  var tpFileList   = document.getElementById('tpFileList');
+
+  function updateTPPreviews() {
+    if (tpFileList) tpFileList.innerHTML = '';
+    var files = [];
+    if (tpFrontInput && tpFrontInput.files && tpFrontInput.files[0])
+      files.push({ file: tpFrontInput.files[0], label: "Third Party License (Front)", input: tpFrontInput });
+    if (tpBackInput && tpBackInput.files && tpBackInput.files[0])
+      files.push({ file: tpBackInput.files[0], label: "Third Party License (Back)", input: tpBackInput });
+    if (files.length && tpFileList) {
+      var badge = document.createElement('div');
+      badge.className = 'alert alert-success mb-0 py-2';
+      badge.innerHTML = '<i class="bi bi-check-circle me-2"></i><strong>' + files.length + '</strong> third party license image(s) selected';
+      tpFileList.appendChild(badge);
+    }
+    renderGrid('tpImagePreviewGrid', 'third_party_drivers_license', files, function(entry) {
+      entry.input.value = '';
+      entry.input.dispatchEvent(new Event('change'));
+    });
+  }
+  if (tpFrontInput) tpFrontInput.addEventListener('change', updateTPPreviews);
+  if (tpBackInput)  tpBackInput.addEventListener('change', updateTPPreviews);
+
+  /* ── 4. Single-file fields ── */
+  var SINGLE_FIELD_CONFIG = [
+    { name: 'police_report',                     grid: 'policeReportPreviewGrid',       label: 'Police Report' },
+    { name: 'other_property_image',              grid: 'otherPropertyImagePreviewGrid', label: 'Damage Images' },
+    { name: 'personal_injury_medical_report',    grid: 'medReportPreviewGrid',          label: 'Medical Report / Death Record' },
+    { name: 'third_party_white_book',            grid: null, label: 'White Book',           autoGrid: true },
+    { name: 'nrc_front',                         grid: null, label: 'NRC (Front)',          autoGrid: true },
+    { name: 'nrc_back',                          grid: null, label: 'NRC (Back)',           autoGrid: true },
+    { name: 'driver_license_image',              grid: null, label: 'Driver License Image', autoGrid: true },
+    { name: 'tp_personal_injury_medical_report', grid: null, label: 'TP Medical Report',    autoGrid: true },
+    { name: 'tp_injury_medical_report',          grid: null, label: 'TP Injury Report',     autoGrid: true },
+  ];
+
+  SINGLE_FIELD_CONFIG.forEach(function(cfg) {
+    var input = document.querySelector('#claimForm input[name="' + cfg.name + '"]');
+    if (!input) return;
+    var gridId = cfg.grid;
+    if (!gridId && cfg.autoGrid) {
+      var autoId = 'autogrid-' + cfg.name;
+      var wrap = document.createElement('div');
+      wrap.id = autoId;
+      wrap.className = 'single-file-preview-grid mt-3';
+      var old = document.getElementById('preview-' + cfg.name);
+      if (old) old.remove();
+      input.insertAdjacentElement('afterend', wrap);
+      gridId = autoId;
+    }
+    input.addEventListener('change', function() {
+      var files = [];
+      if (input.files && input.files[0]) files.push({ file: input.files[0], label: cfg.label + ' — ' + input.files[0].name });
+      renderGrid(gridId, cfg.name, files, function() {
+        input.value = '';
+        input.dispatchEvent(new Event('change'));
+      });
+    });
+  });
+
+  /* ── Garage Quotations — multi-file, max 5 ── */
+  (function() {
+    var input  = document.getElementById('id_garage_quotation_extra');
+    var grid   = document.getElementById('garageQuotationPreviewGrid');
+    var errBox = document.getElementById('garageQuotationError');
+    var MAX    = 5;
+
+    if (!input) return;
+
+    input.addEventListener('change', function() {
+      var files = input.files;
+      errBox.style.setProperty('display', 'none', 'important');
+      errBox.textContent = '';
+      grid.innerHTML = '';
+
+      if (files.length > MAX) {
+        errBox.textContent = 'You can upload a maximum of ' + MAX + ' quotations. Please remove ' + (files.length - MAX) + ' file(s).';
+        errBox.style.setProperty('display', 'block', 'important');
+        input.value = '';
+        return;
+      }
+
+      Array.from(files).forEach(function(file, i) {
+        var card = document.createElement('div');
+        card.className = 'preview-card position-relative';
+        card.style.cssText = 'display:inline-block;margin:4px;vertical-align:top;width:100px;text-align:center;';
+
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'preview-remove-btn';
+        rm.setAttribute('aria-label', 'Remove quotation ' + (i + 1));
+        rm.title = 'Remove';
+        rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+        rm.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            var dt = new DataTransfer();
+            Array.prototype.forEach.call(input.files, function(f, k) { if (k !== i) dt.items.add(f); });
+            input.files = dt.files;
+          } catch (err) { input.value = ''; }
+          input.dispatchEvent(new Event('change'));
+        });
+        card.appendChild(rm);
+
+        if (file.type.startsWith('image/')) {
+          var img = document.createElement('img');
+          img.style.cssText = 'width:100px;height:80px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;';
+          var reader = new FileReader();
+          reader.onload = function(e) { img.src = e.target.result; };
+          reader.readAsDataURL(file);
+          card.appendChild(img);
+        } else {
+          var icon = document.createElement('div');
+          icon.style.cssText = 'width:100px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #dee2e6;background:#f8f9fa;';
+          icon.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger" style="font-size:2rem;"></i>';
+          card.appendChild(icon);
+        }
+
+        var label = document.createElement('div');
+        label.style.cssText = 'font-size:.7rem;color:#6b7280;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px;';
+        label.title = file.name;
+        label.textContent = 'Quote ' + (i + 1);
+        card.appendChild(label);
+        grid.appendChild(card);
+      });
+
+      if (files.length > 0) {
+        var counter = document.createElement('div');
+        counter.style.cssText = 'font-size:.8rem;color:#6b7280;margin-top:6px;clear:both;';
+        counter.textContent = files.length + ' of ' + MAX + ' quotation(s) selected';
+        grid.appendChild(counter);
+      }
+    });
+  })();
+
+  /* ───── Form submit ───── */
+  const form = document.getElementById('claimForm');
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const declarationCheckbox = document.getElementById('declarationCheckbox');
+    const declarationError    = document.getElementById('declarationErrorMsg');
+    if (declarationCheckbox && !declarationCheckbox.checked) {
+      declarationError.classList.remove('d-none');
+      declarationCheckbox.closest('.section-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (declarationError) declarationError.classList.add('d-none');
+
+    // Validate garage quotation count (max 5)
+    var quotationInput = document.getElementById('id_garage_quotation_extra');
+    var quotationErr   = document.getElementById('garageQuotationError');
+    if (quotationInput && quotationInput.files.length > 5) {
+      quotationErr.textContent = 'You can upload a maximum of 5 quotations. Please remove ' + (quotationInput.files.length - 5) + ' file(s).';
+      quotationErr.style.setProperty('display', 'block', 'important');
+      quotationInput.closest('.section-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    // Validate accident image count (max 5)
+    var accInput = document.getElementById('accidentImagesInput');
+    var accList  = document.getElementById('fileList');
+    if (accInput && accInput.files.length > 5) {
+      accList.innerHTML = '<div class="alert alert-danger mb-0 py-2"><i class="bi bi-exclamation-triangle me-2"></i>Maximum 5 accident images allowed. Please remove ' + (accInput.files.length - 5) + ' image(s).</div>';
+      accInput.closest('.section-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const dmgHidden = document.getElementById('id_damaged_parts');
+    if (dmgHidden) {
+      const stored = localStorage.getItem('damaged_parts');
+      if (stored) { try { JSON.parse(stored); dmgHidden.value = stored; } catch(ex) {} }
+      if (!dmgHidden.value) dmgHidden.value = '[]';
+    }
+
+    const csrfInput = form.querySelector('[name="csrfmiddlewaretoken"]');
+    const csrfCookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+    if (csrfInput && csrfCookie) csrfInput.value = decodeURIComponent(csrfCookie);
+
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        title: 'Submitting your claim…',
+        html: `<div style="text-align:left;padding:.5rem 0;">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+            <span style="font-size:.9rem;">Uploading documents and images…</span>
+          </div>
+          <p style="font-size:.8rem;color:#64748b;margin:0;">Please do not close this page. This may take a few seconds depending on file sizes.</p>
+        </div>`,
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading()
+      });
+    }
+    form.submit();
+  });
+
+  /* ── Hire purchase toggle ── */
+  const hirePurchaseSelect = document.querySelector('[name="third_party_is_hire_purchase"]');
+  const hirePurchaseSection = document.getElementById('hire_purchase_section');
+  if (hirePurchaseSelect && hirePurchaseSection) {
+    function toggleHirePurchase() {
+      hirePurchaseSection.style.display = hirePurchaseSelect.value === 'yes' ? 'block' : 'none';
+    }
+    hirePurchaseSelect.addEventListener('change', toggleHirePurchase);
+    toggleHirePurchase();
+  }
+
+  /* ── Damaged parts — BroadcastChannel ── */
+  (function() {
+    var hidden  = document.getElementById('id_damaged_parts');
+    var preview = document.getElementById('damagedPartsPreview');
+    var channelName = 'damaged_parts_' + (sessionStorage.getItem('dmg_session') || (function() {
+      var id = Math.random().toString(36).slice(2);
+      sessionStorage.setItem('dmg_session', id);
+      return id;
+    })());
+
+    window.openDiagramTab = function() {
+      window.open('/claims/damage-diagram/?ch=' + encodeURIComponent(channelName), '_blank');
+    };
+
+    function renderPreview(parts) {
+      if (!preview) return;
+      preview.innerHTML = parts.length
+        ? parts.map(function(p) {
+            return '<span style="background:#fee2e2;border:1px solid #fecaca;color:#991b1b;font-size:.72rem;font-weight:700;padding:.15rem .55rem;border-radius:20px;">' + p + '</span>';
+          }).join('')
+        : '<span style="font-size:.75rem;color:#94a3b8;">No parts selected yet</span>';
+    }
+
+    function applyParts(parts) {
+      if (!Array.isArray(parts)) return;
+      var raw = JSON.stringify(parts);
+      if (hidden) hidden.value = raw;
+      renderPreview(parts);
+      localStorage.setItem('damaged_parts', raw);
+    }
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      var bc = new BroadcastChannel(channelName);
+      bc.onmessage = function(e) {
+        if (e.data && e.data.type === 'damaged_parts') applyParts(e.data.parts);
+      };
+    }
+
+    window.addEventListener('storage', function(e) {
+      if (e.key === 'damaged_parts') { try { applyParts(JSON.parse(e.newValue)); } catch(ex) {} }
+    });
+    window.addEventListener('focus', function() {
+      var v = localStorage.getItem('damaged_parts');
+      if (v) try { applyParts(JSON.parse(v)); } catch(ex) {}
+    });
+    setInterval(function() {
+      var v = localStorage.getItem('damaged_parts');
+      if (v && v !== '[]' && (!hidden || hidden.value === '[]' || hidden.value === '')) {
+        try { applyParts(JSON.parse(v)); } catch(ex) {}
+      }
+    }, 800);
+
+    var stored = localStorage.getItem('damaged_parts');
+    if (stored && stored !== '[]') { try { applyParts(JSON.parse(stored)); } catch(ex) {} }
+  })();
+
+});
+</script>
+
+<script>
+  (function () {
+    var OLD_NAMES = [
+      'drivers_license_front','drivers_license_back',
+      'third_party_drivers_license_front','third_party_drivers_license_back',
+      'police_report','garage_quotation','other_property_image',
+      'personal_injury_medical_report','third_party_white_book',
+      'nrc_front','nrc_back','driver_license_image',
+      'tp_personal_injury_medical_report','tp_injury_medical_report'
+    ];
+    OLD_NAMES.forEach(function(n) {
+      var el = document.getElementById('preview-' + n);
+      if (el) el.remove();
+    });
+    var css = [
+      '.single-file-preview-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:.75rem; }',
+      '.preview-doc-fallback { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:.8rem .4rem; min-height:100px; background:#f8fafc; }',
+      '.accident-preview-card img { display:block; width:100%; height:110px; object-fit:cover; }',
+    ].join('\n');
+    var styleEl = document.createElement('style');
+    styleEl.type = 'text/css';
+    try { styleEl.appendChild(document.createTextNode(css)); }
+    catch(e) { styleEl.styleSheet.cssText = css; }
+    document.head.appendChild(styleEl);
+  })();
+</script>
+{% endblock %}

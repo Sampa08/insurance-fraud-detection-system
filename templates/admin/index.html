@@ -1,0 +1,237 @@
+{% extends "unfold/layouts/base_simple.html" %}
+{% load i18n log %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{% trans "Dashboard" %} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6 p-4 sm:p-6">
+
+  {# Welcome banner #}
+  <div class="rounded-2xl p-6 text-white" style="background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%); box-shadow: 0 4px 24px rgba(13,110,253,0.35);">
+    <div class="flex items-center justify-between flex-wrap gap-4">
+      <div>
+        <h1 class="text-2xl font-bold mb-1">{% trans "Insurance Fraud Detection" %}</h1>
+        <p style="opacity:0.85;">{% trans "Welcome back," %} <strong>{{ user.get_short_name|default:user.get_username }}</strong> &mdash; {% trans "Admin Portal" %}</p>
+      </div>
+      <span class="material-symbols-outlined" style="font-size:3.5rem; opacity:0.25;">shield</span>
+    </div>
+  </div>
+
+  {# Quick stats row #}
+  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+
+    <div class="rounded-xl bg-white dark:bg-base-800 p-5 shadow-sm border border-gray-100 dark:border-base-700 flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-gray-500 dark:text-base-400 text-sm font-medium">
+        <span class="material-symbols-outlined" style="font-size:1.1rem;">assignment</span>
+        {% trans "Total Claims" %}
+      </div>
+      <div class="text-3xl font-bold text-gray-800 dark:text-base-100">{{ claim_stats.total|default:"0" }}</div>
+    </div>
+
+    <div class="rounded-xl bg-white dark:bg-base-800 p-5 shadow-sm border border-gray-100 dark:border-base-700 flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-sm font-medium" style="color:#d97706;">
+        <span class="material-symbols-outlined" style="font-size:1.1rem;">pending</span>
+        {% trans "Pending" %}
+      </div>
+      <div class="text-3xl font-bold text-gray-800 dark:text-base-100">{{ claim_stats.pending|default:"0" }}</div>
+    </div>
+
+    <div class="rounded-xl bg-white dark:bg-base-800 p-5 shadow-sm border border-gray-100 dark:border-base-700 flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-sm font-medium" style="color:#16a34a;">
+        <span class="material-symbols-outlined" style="font-size:1.1rem;">check_circle</span>
+        {% trans "Approved" %}
+      </div>
+      <div class="text-3xl font-bold text-gray-800 dark:text-base-100">{{ claim_stats.approved|default:"0" }}</div>
+    </div>
+
+    <div class="rounded-xl bg-white dark:bg-base-800 p-5 shadow-sm border border-gray-100 dark:border-base-700 flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-sm font-medium" style="color:#dc2626;">
+        <span class="material-symbols-outlined" style="font-size:1.1rem;">cancel</span>
+        {% trans "Rejected" %}
+      </div>
+      <div class="text-3xl font-bold text-gray-800 dark:text-base-100">{{ claim_stats.rejected|default:"0" }}</div>
+    </div>
+
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+    
+    {# Recent claims — Live feed #}
+    <div class="rounded-xl bg-white dark:bg-base-800 shadow-sm border border-gray-100 dark:border-base-700 overflow-hidden flex flex-col h-[500px]">
+      <div class="px-5 py-4 border-b border-gray-100 dark:border-base-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined" style="color:#10b981; font-size:1.35rem;">notifications_active</span>
+          <h2 class="font-semibold text-gray-700 dark:text-base-200 text-base">{% trans "Recent Claims (Live Feed)" %}</h2>
+        </div>
+        <span class="text-xs text-emerald-500 font-medium flex items-center gap-1">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            Live
+        </span>
+      </div>
+      <div class="p-0 overflow-y-auto grow" id="recent-claims-container">
+         <div class="flex flex-col items-center justify-center h-full py-12 gap-3 opacity-50">
+           <span class="material-symbols-outlined animate-spin" style="font-size:2rem; color:#6b7280;">sync</span>
+           <p class="text-sm text-gray-500 dark:text-base-400">Loading feed...</p>
+         </div>
+      </div>
+    </div>
+
+    {# Recent actions #}
+    <div class="rounded-xl bg-white dark:bg-base-800 shadow-sm border border-gray-100 dark:border-base-700 overflow-hidden flex flex-col h-[500px]">
+      <div class="px-5 py-4 border-b border-gray-100 dark:border-base-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined" style="color:#0d6efd; font-size:1.35rem;">history</span>
+          <h2 class="font-semibold text-gray-700 dark:text-base-200 text-base">{% trans "Recent Actions" %}</h2>
+        </div>
+        <span class="text-xs text-gray-400 dark:text-base-500 font-medium">{% trans "Last 10 activities" %}</span>
+      </div>
+      <div class="p-2 sm:p-4 overflow-y-auto grow">
+        {% get_admin_log 10 as admin_log for_user user %}
+        {% if not admin_log %}
+          <div class="flex flex-col items-center justify-center py-12 gap-3">
+            <span class="material-symbols-outlined" style="font-size:3rem; color:#d1d5db;">inbox</span>
+            <p class="text-sm text-gray-400 dark:text-base-500">{% trans "No recent actions yet." %}</p>
+            <p class="text-xs text-gray-300 dark:text-base-600">{% trans "Your activity will appear here as you manage the system." %}</p>
+          </div>
+        {% else %}
+          <div class="flex flex-col gap-1">
+          {% for entry in admin_log %}
+            <div class="flex items-center gap-4 px-4 py-3 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-base-700 group"
+                 style="border-left: 3px solid {% if entry.is_addition %}#16a34a{% elif entry.is_change %}#0d6efd{% elif entry.is_deletion %}#dc2626{% else %}#9ca3af{% endif %};">
+
+              {# Icon #}
+              <div class="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center"
+                   style="background: {% if entry.is_addition %}#f0fdf4{% elif entry.is_change %}#eff6ff{% elif entry.is_deletion %}#fef2f2{% else %}#f9fafb{% endif %};">
+                {% if entry.is_addition %}
+                  <span class="material-symbols-outlined" style="font-size:1.15rem; color:#16a34a;">add_circle</span>
+                {% elif entry.is_change %}
+                  <span class="material-symbols-outlined" style="font-size:1.15rem; color:#0d6efd;">edit</span>
+                {% elif entry.is_deletion %}
+                  <span class="material-symbols-outlined" style="font-size:1.15rem; color:#dc2626;">delete</span>
+                {% endif %}
+              </div>
+
+              {# Details #}
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  {% if entry.is_deletion or not entry.get_admin_url %}
+                    <span class="text-gray-700 dark:text-base-200 font-medium text-sm truncate">{{ entry.object_repr }}</span>
+                  {% else %}
+                    <a href="{{ entry.get_admin_url }}" class="font-medium text-sm truncate hover:underline text-primary-700 dark:text-primary-400">{{ entry.object_repr }}</a>
+                  {% endif %}
+
+                  {# Action badge #}
+                  {% if entry.is_addition %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:#dcfce7; color:#15803d;">Added</span>
+                  {% elif entry.is_change %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:#dbeafe; color:#1d4ed8;">Changed</span>
+                  {% elif entry.is_deletion %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:#fee2e2; color:#b91c1c;">Deleted</span>
+                  {% endif %}
+                </div>
+                <div class="text-gray-400 dark:text-base-500 text-xs mt-1">
+                  {% if entry.content_type %}{% filter capfirst %}{{ entry.content_type.name }}{% endfilter %} &middot; {% endif %}{{ entry.action_time|timesince }} ago
+                </div>
+              </div>
+
+              {# Arrow link #}
+              {% if not entry.is_deletion and entry.get_admin_url %}
+                <a href="{{ entry.get_admin_url }}" class="flex-shrink-0 text-gray-300 dark:text-base-600 group-hover:text-primary-500 transition-colors" title="View">
+                  <span class="material-symbols-outlined" style="font-size:1.2rem;">arrow_forward</span>
+                </a>
+              {% endif %}
+            </div>
+          {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function fetchRecentClaims() {
+    fetch('/claims/api/admin-recent-claims/')
+      .then(response => response.json())
+      .then(data => {
+        if(data.claims) {
+          const container = document.getElementById('recent-claims-container');
+          if (data.claims.length === 0) {
+            container.innerHTML = `
+              <div class="flex flex-col items-center justify-center py-12 gap-3 opacity-50">
+                <span class="material-symbols-outlined" style="font-size:3rem; color:#9ca3af;">inbox</span>
+                <p class="text-sm text-gray-500">No recent claims.</p>
+              </div>`;
+            return;
+          }
+          
+          let html = '<div class="flex flex-col gap-1 p-2 sm:p-4">';
+          data.claims.forEach(claim => {
+            let statusColor, statusBg, statusIcon;
+            if (claim.status === 'approved') {
+              statusColor = '#15803d'; statusBg = '#dcfce7'; statusIcon = 'check_circle';
+            } else if (claim.status === 'rejected') {
+              statusColor = '#b91c1c'; statusBg = '#fee2e2'; statusIcon = 'cancel';
+            } else {
+              statusColor = '#b45309'; statusBg = '#fef3c7'; statusIcon = 'pending';
+            }
+
+            let borderStyle = 'border-left: 3px solid transparent;';
+            if (!claim.is_opened) {
+               borderStyle = 'border-left: 3px solid #10b981;';
+            }
+
+            html += `
+              <div class="flex items-center gap-4 px-4 py-3 rounded-lg transition-colors hover:bg-gray-50 dark:hover:bg-base-700 group" style="${borderStyle}">
+                <div class="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center" style="background: ${statusBg};">
+                  <span class="material-symbols-outlined" style="font-size:1.15rem; color:${statusColor};">${statusIcon}</span>
+                </div>
+                
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <a href="/admin/claims/claim/${claim.id}/change/" class="font-medium text-sm truncate hover:underline text-primary-700 dark:text-primary-400">
+                      ${claim.claim_number} &mdash; ${claim.claimant}
+                    </a>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:${statusBg}; color:${statusColor};">
+                      ${claim.status_display}
+                    </span>
+                  </div>
+                  <div class="text-gray-400 dark:text-base-500 text-xs mt-1">
+                    Submitted: ${claim.created_at_display}
+                  </div>
+                  <div class="text-gray-400 dark:text-base-500 text-xs mt-0.5">
+                    ${claim.is_opened && claim.opened_by ? 
+                      `<span class="text-amber-600 dark:text-amber-500">Opened by ${claim.opened_by}</span>` : 
+                      '<span class="text-emerald-600 dark:text-emerald-500 font-semibold">New Claim</span>'}
+                  </div>
+                </div>
+
+                <a href="/admin/claims/claim/${claim.id}/change/" class="flex-shrink-0 text-gray-300 dark:text-base-600 group-hover:text-primary-500 transition-colors" title="View">
+                  <span class="material-symbols-outlined" style="font-size:1.2rem;">arrow_forward</span>
+                </a>
+              </div>
+            `;
+          });
+          html += '</div>';
+          container.innerHTML = html;
+        }
+
+        if(data.stats) {
+          // If you want to update the stats cards, you could add IDs to them and update their textContent here.
+        }
+      })
+      .catch(error => console.error('Error fetching recent claims:', error));
+  }
+
+  // Initial fetch and set interval for polling every 5 seconds
+  document.addEventListener('DOMContentLoaded', () => {
+    fetchRecentClaims();
+    setInterval(fetchRecentClaims, 5000);
+  });
+</script>
+{% endblock %}

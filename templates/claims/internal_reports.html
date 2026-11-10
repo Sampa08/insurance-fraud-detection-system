@@ -1,0 +1,512 @@
+{% extends 'base_internal.html' %}
+{% block title %}Reports — FraudGuard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .report-tab { cursor:pointer; padding:.55rem 1.1rem; border-radius:8px; font-size:.82rem; font-weight:600; color:var(--gray-600); transition:all .2s; white-space:nowrap; border:1.5px solid transparent; }
+  .report-tab:hover { background:var(--gray-100); color:var(--gray-900); }
+  .report-tab.active { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+  .report-panel { display:none; }
+  .report-panel.active { display:block; }
+  .stat-chip { background:var(--gray-50); border:1px solid var(--gray-200); border-radius:12px; padding:1rem 1.25rem; text-align:center; }
+  .stat-chip .val { font-size:1.8rem; font-weight:800; line-height:1; }
+  .stat-chip .lbl { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-600); margin-top:.3rem; }
+  .section-head { font-size:.65rem; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--gray-600); border-bottom:1px solid var(--gray-200); padding-bottom:6px; margin-bottom:14px; }
+  .data-table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  .data-table thead th { background:var(--gray-50); padding:9px 14px; font-size:.65rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-600); border-bottom:1px solid var(--gray-200); text-align:left; }
+  .data-table tbody td { padding:10px 14px; border-bottom:1px solid var(--gray-100); vertical-align:middle; }
+  .data-table tbody tr:last-child td { border-bottom:none; }
+  .data-table tbody tr:hover { background:var(--gray-50); }
+  .risk-high { background:#fef2f2; color:#b91c1c; border-radius:6px; padding:.2rem .6rem; font-size:.72rem; font-weight:700; }
+  .risk-med  { background:#fffbeb; color:#b45309; border-radius:6px; padding:.2rem .6rem; font-size:.72rem; font-weight:700; }
+  .risk-low  { background:#f0fdf4; color:#15803d; border-radius:6px; padding:.2rem .6rem; font-size:.72rem; font-weight:700; }
+  .bar-wrap { background:var(--gray-100); border-radius:100px; height:8px; overflow:hidden; }
+  .bar-fill  { height:8px; border-radius:100px; background:linear-gradient(90deg,#2563eb,#3b82f6); }
+  .chart-container { position:relative; height:220px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Analytics</p>
+    <h1>Reports</h1>
+    <p class="text-muted mb-0">System-wide analytics and fraud intelligence.</p>
+  </div>
+</div>
+
+<!-- Date range filter -->
+<form method="get" class="mb-4">
+  <div class="d-flex flex-wrap align-items-end gap-3 p-3 rounded-3" style="background:#fff;border:1px solid var(--gray-200);">
+    <div>
+      <label class="form-label" style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">From</label>
+      <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:160px;">
+    </div>
+    <div>
+      <label class="form-label" style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;">To</label>
+      <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:160px;">
+    </div>
+    <button type="submit" class="btn btn-primary-custom btn-sm">
+      <i class="bi bi-funnel me-1"></i>Apply Filter
+    </button>
+    <a href="{% url 'internal_reports' %}" class="btn btn-outline-custom btn-sm">Reset</a>
+    <span class="ms-auto text-muted small">
+      <i class="bi bi-calendar3 me-1"></i>
+      {{ date_from|date:"M d, Y" }} — {{ date_to|date:"M d, Y" }}
+    </span>
+  </div>
+</form>
+
+<!-- Tab navigation -->
+<div class="d-flex flex-wrap gap-2 mb-4 p-2 rounded-3" style="background:#fff;border:1px solid var(--gray-200);">
+  <button class="report-tab active" onclick="switchTab('analytics', this)"><i class="bi bi-bar-chart me-1"></i>Claims Analytics</button>
+  <button class="report-tab" onclick="switchTab('fraud', this)"><i class="bi bi-shield-exclamation me-1"></i>Fraud Risk</button>
+  <button class="report-tab" onclick="switchTab('garage', this)"><i class="bi bi-building me-1"></i>Garage Performance</button>
+  <button class="report-tab" onclick="switchTab('financial', this)"><i class="bi bi-cash-coin me-1"></i>Financial Summary</button>
+  <button class="report-tab" onclick="switchTab('summary', this)"><i class="bi bi-file-earmark-text me-1"></i>Claim Summary</button>
+  <span id="pdf-download-wrap" class="ms-auto">
+    <a id="pdf-download-btn"
+       href="{% url 'download_report_pdf' 'analytics' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"
+       class="btn btn-sm d-flex align-items-center gap-1 fw-bold"
+       style="background:#dc2626;color:#fff;border-radius:8px;border:none;padding:.4rem .9rem;font-size:.8rem;text-decoration:none;">
+      <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF
+    </a>
+  </span>
+</div>
+
+<!-- ── 1. CLAIMS ANALYTICS ──────────────────────────────────────────────── -->
+<div id="panel-analytics" class="report-panel active">
+
+  <!-- KPI chips -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip">
+        <div class="val">{{ total_claims }}</div>
+        <div class="lbl">Total Claims</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip" style="border-color:#fde68a;background:#fefce8;">
+        <div class="val" style="color:#b45309;">{{ pending }}</div>
+        <div class="lbl">Pending</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip" style="border-color:#bbf7d0;background:#f0fdf4;">
+        <div class="val" style="color:#15803d;">{{ approved }}</div>
+        <div class="lbl">Approved</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip" style="border-color:#fecaca;background:#fef2f2;">
+        <div class="val" style="color:#b91c1c;">{{ rejected }}</div>
+        <div class="lbl">Rejected</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip" style="border-color:#e9d5ff;background:#faf5ff;">
+        <div class="val" style="color:#7c3aed;">{{ auto_rejected }}</div>
+        <div class="lbl">Auto-Rejected</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="stat-chip" style="border-color:#bfdbfe;background:#eff6ff;">
+        <div class="val" style="color:#1d4ed8;">{{ avg_days_to_decision|default:"—" }}</div>
+        <div class="lbl">Avg Days to Decision</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Claims over time chart -->
+    <div class="col-lg-8">
+      <div class="card-modern">
+        <div class="card-body">
+          <div class="section-head"><i class="bi bi-graph-up me-1"></i>Claims Over Time</div>
+          <div class="chart-container">
+            <canvas id="claimsChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- By province -->
+    <div class="col-lg-4">
+      <div class="card-modern h-100">
+        <div class="card-body">
+          <div class="section-head"><i class="bi bi-geo-alt me-1"></i>Claims by Province</div>
+          {% if by_province %}
+          {% with max_count=by_province.0.count %}
+          {% for p in by_province %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1" style="font-size:.8rem;">
+              <span class="fw-600">{{ p.province }}</span>
+              <span class="text-muted">{{ p.count }}</span>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-fill" style="width:{% widthratio p.count max_count 100 %}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+          {% endwith %}
+          {% else %}
+          <p class="text-muted small mb-0">No province data available.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── 2. FRAUD RISK ──────────────────────────────────────────────────────── -->
+<div id="panel-fraud" class="report-panel">
+  <div class="row g-4">
+
+    <!-- Auto-rejection reasons -->
+    <div class="col-lg-5">
+      <div class="card-modern">
+        <div class="card-body">
+          <div class="section-head"><i class="bi bi-x-circle me-1"></i>Auto-Rejection Reasons</div>
+          {% if rejection_reasons %}
+          <table class="data-table">
+            <thead><tr><th>Rule</th><th class="text-end">Count</th></tr></thead>
+            <tbody>
+              {% for code, count in rejection_reasons %}
+              <tr>
+                <td>
+                  {% if code == 'late_submission' %}<i class="bi bi-calendar-x me-1 text-danger"></i>Late Submission
+                  {% elif code == 'claimant_licence_expired' %}<i class="bi bi-person-x-fill me-1 text-danger"></i>Claimant Licence Expired
+                  {% elif code == 'tp_licence_expired' %}<i class="bi bi-people-fill me-1 text-danger"></i>Third Party Licence Expired
+                  {% elif code == 'no_damage_detected' %}<i class="bi bi-clipboard-x me-1 text-danger"></i>No Damage Detected
+                  {% else %}<i class="bi bi-exclamation-triangle me-1 text-danger"></i>{{ code }}{% endif %}
+                </td>
+                <td class="text-end"><span class="risk-high">{{ count }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="text-muted small mb-0">No auto-rejections in this period.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Repeat claimants -->
+    <div class="col-lg-7">
+      <div class="card-modern">
+        <div class="card-body">
+          <div class="section-head"><i class="bi bi-person-exclamation me-1"></i>Repeat Claimants (Same Phone)</div>
+          {% if repeat_claimants %}
+          <table class="data-table">
+            <thead><tr><th>Phone Number</th><th class="text-center">Claims Filed</th><th>Risk Level</th></tr></thead>
+            <tbody>
+              {% for r in repeat_claimants %}
+              <tr>
+                <td><i class="bi bi-telephone me-1 text-muted"></i>{{ r.claimant_phone }}</td>
+                <td class="text-center fw-bold">{{ r.count }}</td>
+                <td>
+                  {% if r.count >= 4 %}<span class="risk-high">High</span>
+                  {% elif r.count == 3 %}<span class="risk-med">Medium</span>
+                  {% else %}<span class="risk-low">Low</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="text-muted small mb-0">No repeat claimants in this period.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Invoices exceeding quotation -->
+    <div class="col-12">
+      <div class="card-modern">
+        <div class="card-body">
+          <div class="section-head"><i class="bi bi-exclamation-triangle me-1"></i>Invoices Exceeding Approved Quotation</div>
+          {% if exceeded_invoices %}
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>Claim</th><th>Garage</th><th class="text-end">Quoted</th><th class="text-end">Invoiced</th><th class="text-end">Overrun</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for inv in exceeded_invoices %}
+                <tr>
+                  <td><a href="{% url 'claim_detail' inv.claim.pk %}" class="text-primary fw-bold">{{ inv.claim.claim_number }}</a></td>
+                  <td>{{ inv.garage_name }}</td>
+                  <td class="text-end">K{{ inv.quotation.total_quoted|floatformat:2 }}</td>
+                  <td class="text-end fw-bold text-danger">K{{ inv.total_amount|floatformat:2 }}</td>
+                  <td class="text-end">
+                    <span class="risk-high">+K{% widthratio inv.total_amount 1 1 %}</span>
+                  </td>
+                  <td><span class="badge {% if inv.status == 'paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ inv.get_status_display }}</span></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0">No invoices exceeding quotation in this period.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── 3. GARAGE PERFORMANCE ─────────────────────────────────────────────── -->
+<div id="panel-garage" class="report-panel">
+  <div class="card-modern">
+    <div class="card-body">
+      <div class="section-head"><i class="bi bi-building me-1"></i>Garage Quotation Activity</div>
+      {% if garage_stats %}
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Garage</th>
+              <th class="text-center">Requests Sent</th>
+              <th class="text-center">Responded</th>
+              <th class="text-center">Approved</th>
+              <th class="text-end">Avg Quote (ZMW)</th>
+              <th class="text-center">Response Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for g in garage_stats %}
+            <tr>
+              <td>
+                <div class="fw-bold" style="font-size:.85rem;">{{ g.garage_name }}</div>
+                <div class="text-muted" style="font-size:.72rem;">{{ g.garage_email }}</div>
+              </td>
+              <td class="text-center">{{ g.total_requests }}</td>
+              <td class="text-center">{{ g.responded }}</td>
+              <td class="text-center">{{ g.approved }}</td>
+              <td class="text-end">{% if g.avg_quote %}K{{ g.avg_quote|floatformat:2 }}{% else %}—{% endif %}</td>
+              <td class="text-center">
+                {% if g.total_requests %}
+                  {% widthratio g.responded g.total_requests 100 %}%
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No quotation requests in this period.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── 4. FINANCIAL SUMMARY ──────────────────────────────────────────────── -->
+<div id="panel-financial" class="report-panel">
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="stat-chip" style="border-color:#bbf7d0;background:#f0fdf4;">
+        <div class="val" style="color:#15803d;">K{{ total_quoted_sum|floatformat:2 }}</div>
+        <div class="lbl">Total Approved Quotations</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-chip" style="border-color:#bfdbfe;background:#eff6ff;">
+        <div class="val" style="color:#1d4ed8;">K{{ total_invoiced|floatformat:2 }}</div>
+        <div class="lbl">Total Paid Invoices</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-chip" {% if invoice_variance > 0 %}style="border-color:#fecaca;background:#fef2f2;"{% else %}style="border-color:#bbf7d0;background:#f0fdf4;"{% endif %}>
+        <div class="val" {% if invoice_variance > 0 %}style="color:#b91c1c;"{% else %}style="color:#15803d;"{% endif %}>
+          {% if invoice_variance > 0 %}+{% endif %}K{{ invoice_variance|floatformat:2 }}
+        </div>
+        <div class="lbl">Invoice vs Quote Variance</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Excess breakdown summary -->
+  {% if total_invoiced %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="stat-chip" style="border-color:#fde68a;background:#fffbeb;">
+        <div class="val" style="color:#b45309;">K{% widthratio total_invoiced 100 excess_rate|floatformat:0 %}</div>
+        <div class="lbl">Total Claimant Excess ({{ excess_rate }}%)</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="stat-chip" style="border-color:#bbf7d0;background:#f0fdf4;">
+        <div class="val" style="color:#15803d;" id="insurer-liability-val">—</div>
+        <div class="lbl">Total Insurer Liability</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var total = {{ total_invoiced|floatformat:2 }};
+      var rate  = {{ excess_rate }};
+      var excess  = (total * rate / 100).toFixed(2);
+      var insurer = (total - parseFloat(excess)).toFixed(2);
+      function fmtK(n){ return 'K' + parseFloat(n).toLocaleString('en-ZM',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+      var el = document.getElementById('insurer-liability-val');
+      if(el) el.textContent = fmtK(insurer);
+    })();
+  </script>
+  {% endif %}
+
+  <div class="card-modern">
+    <div class="card-body">
+      <div class="section-head"><i class="bi bi-credit-card me-1"></i>Payments by Method</div>
+      {% if paid_invoices %}
+      <table class="data-table">
+        <thead><tr><th>Payment Method</th><th class="text-center">Invoices Paid</th><th class="text-end">Total Amount (ZMW)</th></tr></thead>
+        <tbody>
+          {% for p in paid_invoices %}
+          <tr>
+            <td>
+              {% if p.payment_method == 'bank_transfer' %}<i class="bi bi-bank me-1"></i>Bank Transfer
+              {% elif p.payment_method == 'mobile_money' %}<i class="bi bi-phone me-1"></i>Mobile Money
+              {% elif p.payment_method == 'cheque' %}<i class="bi bi-receipt me-1"></i>Cheque
+              {% elif p.payment_method == 'cash' %}<i class="bi bi-cash me-1"></i>Cash
+              {% else %}<i class="bi bi-three-dots me-1"></i>{{ p.payment_method|default:"Other" }}{% endif %}
+            </td>
+            <td class="text-center">{{ p.count }}</td>
+            <td class="text-end fw-bold">K{{ p.total|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-muted small mb-0">No paid invoices in this period.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── 5. CLAIM SUMMARY TABLE ────────────────────────────────────────────── -->
+<div id="panel-summary" class="report-panel">
+  <div class="card-modern">
+    <div class="card-body p-0">
+      <div class="px-4 py-3 border-bottom d-flex align-items-center justify-content-between">
+        <div>
+          <h6 class="fw-bold mb-0">Recent Claims</h6>
+          <p class="text-muted mb-0" style="font-size:.75rem;">Last 50 claims in the selected period</p>
+        </div>
+        <span class="badge-role badge-user">{{ recent_claims|length }} claims</span>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Claim No.</th>
+              <th>Claimant</th>
+              <th>Vehicle</th>
+              <th>Incident Date</th>
+              <th>Province</th>
+              <th>Status</th>
+              <th>Submitted</th>
+              <th>Reviewed By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in recent_claims %}
+            <tr>
+              <td>
+                <a href="{% url 'claim_detail' c.pk %}" class="text-primary fw-bold" style="font-size:.82rem;">
+                  {{ c.claim_number }}
+                </a>
+              </td>
+              <td style="font-size:.82rem;">{{ c.first_name }} {{ c.last_name }}</td>
+              <td style="font-size:.82rem;">{{ c.car_make }} {{ c.car_model }}{% if c.car_year %} ({{ c.car_year }}){% endif %}</td>
+              <td style="font-size:.82rem;">{{ c.incident_date|date:"M d, Y" }}</td>
+              <td style="font-size:.82rem;">{{ c.province|default:"—" }}</td>
+              <td>
+                <span class="status-pill status-{{ c.portal_status }}">{{ c.get_portal_status_display }}</span>
+              </td>
+              <td style="font-size:.78rem;color:var(--gray-600);">{{ c.created_at|date:"M d, Y" }}</td>
+              <td style="font-size:.78rem;color:var(--gray-600);">
+                {% if c.opened_by %}{{ c.opened_by.get_full_name|default:c.opened_by.username }}{% else %}—{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-4">No claims in this period.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // Tab switching
+  const pdfBtn = document.getElementById('pdf-download-btn');
+  const dateFrom = '{{ date_from|date:"Y-m-d" }}';
+  const dateTo   = '{{ date_to|date:"Y-m-d" }}';
+  const pdfBase  = "{% url 'download_report_pdf' 'PLACEHOLDER' %}".replace('/PLACEHOLDER/', '/');
+
+  function switchTab(panel, btn) {
+    document.querySelectorAll('.report-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.report-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + panel).classList.add('active');
+    btn.classList.add('active');
+    // Update PDF download link to match current tab
+    if (pdfBtn) {
+      pdfBtn.href = '/internal/reports/download/' + panel + '/?date_from=' + dateFrom + '&date_to=' + dateTo;
+    }
+  }
+
+  // Claims over time chart
+  const ctx = document.getElementById('claimsChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: {{ claims_chart_labels|safe }},
+        datasets: [{
+          label: 'Claims',
+          data: {{ claims_chart_data|safe }},
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37,99,235,.08)',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: '#2563eb',
+          fill: true,
+          tension: 0.4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: items => items[0].label,
+              label: item => ` ${item.raw} claim${item.raw !== 1 ? 's' : ''}`,
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { font: { size: 11 }, maxTicksLimit: 10 }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0, font: { size: 11 } },
+            grid: { color: 'rgba(0,0,0,.04)' }
+          }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

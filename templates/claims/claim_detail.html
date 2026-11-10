@@ -1,0 +1,2612 @@
+{% extends 'base_internal.html' %}
+{% load claims_tags %}
+{% block title %}{{ claim.claim_number }} — FraudGuard{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ── Detail field tile ── */
+  .detail-tile {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: .75rem 1rem;
+  }
+  .detail-tile .dt-label {
+    font-size: .68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--gray-600); margin-bottom: .25rem;
+  }
+  .detail-tile .dt-value {
+    font-size: .92rem; font-weight: 600; color: var(--gray-900);
+    word-break: break-word;
+  }
+
+  /* ── Section card header accent line ── */
+  .section-card { border-radius: 14px; overflow: hidden; margin-bottom: 1.5rem; border: 1px solid var(--gray-200); box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+  .section-card .sc-header {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .9rem 1.25rem;
+    background: var(--gray-50);
+    border-bottom: 1px solid var(--gray-200);
+    font-weight: 700; font-size: .92rem; color: var(--gray-900);
+  }
+  .sc-icon {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .9rem; flex-shrink: 0;
+  }
+  .section-card .sc-body { padding: 1.25rem; background: #fff; }
+
+  /* ── Image gallery ── */
+  .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+  .img-card { border: 1px solid var(--gray-200); border-radius: 12px; overflow: hidden; background: #fff; }
+  .img-card img { width: 100%; height: 160px; object-fit: cover; display: block; cursor: zoom-in; }
+  .img-card .img-meta { padding: .6rem .75rem; background: var(--gray-50); border-top: 1px solid var(--gray-200); }
+  .img-card .img-meta-row { display: flex; justify-content: space-between; font-size: .7rem; color: var(--gray-600); }
+  .doc-thumb { border: 1px solid var(--gray-200); border-radius: 10px; overflow: hidden; }
+  .doc-thumb img { width: 100%; height: 140px; object-fit: cover; display: block; }
+  .doc-thumb .doc-label { padding: .4rem .75rem; font-size: .72rem; font-weight: 600; color: var(--gray-700); background: var(--gray-50); border-top: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between; }
+
+  /* ── OCR result ── */
+  .ocr-card { border-radius: 10px; border: 1.5px solid; padding: .85rem 1rem; }
+  .ocr-passed { border-color: #bbf7d0; background: #f0fdf4; }
+  .ocr-failed { border-color: #fecaca; background: #fef2f2; }
+  .ocr-inconclusive { border-color: #fde68a; background: #fefce8; }
+  .badge-role { font-size: .72rem; }
+  .badge-staff { background: #dcfce7; color: #166534; }
+  .badge-superuser { background: #fee2e2; color: #991b1b; }
+  .badge-user { background: #e0f2fe; color: #075985; }
+
+  /* ── Timeline ── */
+  .tl-item { display: flex; align-items: flex-start; gap: .85rem; position: relative; padding-bottom: 1.25rem; }
+  .tl-item:not(:last-child)::before { content:''; position:absolute; left:11px; top:22px; bottom:0; width:2px; background: var(--gray-200); }
+  .tl-dot { width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: .7rem; color: #fff; }
+  .tl-content .tl-title { font-size: .87rem; font-weight: 700; color: var(--gray-900); margin: 0; }
+  .tl-content .tl-time { font-size: .73rem; color: var(--gray-600); margin: .1rem 0 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header">
+  <div>
+    <a href="{% url 'internal_claim_list' %}" class="d-inline-flex align-items-center gap-1 text-muted small mb-2 text-decoration-none" style="font-size:.78rem;">
+      <i class="bi bi-arrow-left"></i> Back to Claims
+    </a>
+    <h1>{{ claim.claim_number }}</h1>
+    <p class="text-muted mb-0">
+      Submitted {{ claim.created_at|date:"M d, Y" }} at {{ claim.created_at|date:"H:i" }}
+      {% if claim.opened_by_display %}&nbsp;·&nbsp; Opened by <strong>{{ claim.opened_by_display }}</strong>{% endif %}
+    </p>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    {% if recommendation and not claim.recommendation_dismissed_at and claim.status not in 'approved,rejected' %}
+      {% if recommendation.action == 'reject' %}
+        <span class="badge px-3 py-2 border border-danger-subtle" style="font-size:.78rem;background:#fef2f2;color:#b91c1c;">
+          <i class="bi bi-robot me-1"></i>System suggests: <strong>REJECT</strong>
+        </span>
+      {% elif recommendation.action == 'approve' %}
+        <span class="badge px-3 py-2 border border-success-subtle" style="font-size:.78rem;background:#f0fdf4;color:#166534;">
+          <i class="bi bi-robot me-1"></i>System suggests: <strong>APPROVE</strong>
+        </span>
+      {% endif %}
+    {% else %}
+      {% if not claim.recommendation_dismissed_at and claim.status not in 'approved,rejected' %}
+      <span class="badge px-3 py-2 border" id="rec-badge-loading" style="font-size:.78rem;background:#f8fafc;color:#64748b;border-color:#e2e8f0;">
+        <span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem;border-width:2px;"></span>Analysing…
+      </span>
+      {% endif %}
+    {% endif %}
+    {% if claim.portal_status %}
+      <span class="status-pill status-{{ claim.portal_status }} fs-6">{{ claim.get_portal_status_display }}</span>
+    {% endif %}
+    {% if claim.auto_rejected_at %}
+      <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" style="font-size:.75rem;">
+        <i class="bi bi-robot me-1"></i>Auto-rejected {{ claim.auto_rejected_at|date:"M d, Y H:i" }}
+      </span>
+    {% endif %}
+    <div class="dropdown">
+      <button class="btn btn-primary-custom dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-lightning-charge-fill"></i> Action
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border-radius:12px;border:1px solid var(--gray-200);padding:.4rem;min-width:170px;">
+        <li>
+          <form method="post" action="{% url 'update_claim_status' claim.pk %}" class="m-0">
+            {% csrf_token %}<input type="hidden" name="status" value="approved">
+            <button type="submit" class="dropdown-item rounded-2 fw-semibold text-success" style="font-size:.87rem;">
+              <i class="bi bi-check-circle me-2"></i>Approve Claim
+            </button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="{% url 'update_claim_status' claim.pk %}" class="m-0">
+            {% csrf_token %}<input type="hidden" name="status" value="rejected">
+            <button type="submit" class="dropdown-item rounded-2 fw-semibold text-danger" style="font-size:.87rem;">
+              <i class="bi bi-x-circle me-2"></i>Reject Claim
+            </button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+
+    {% if claim.rejection_reasons and claim.status == 'rejected' and claim.auto_rejected_at %}
+    <!-- ⚠  Auto-Rejection Reasons (only shown if a previous review actually rejected the claim) -->
+    <div class="section-card mb-4" style="border:1px solid #fecaca;background:#fff5f5;border-left:6px solid #dc2626;">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fee2e2;color:#b91c1c;"><i class="bi bi-shield-exclamation"></i></div>
+        <div>
+          <span style="font-size:1rem;font-weight:700;color:#7f1d1d;">Auto-Rejected Rules Applied</span>
+          <div class="text-muted" style="font-size:.72rem;">
+            The following rule{{ claim.rejection_reasons|length|pluralize }} triggered an automatic rejection during review.
+            {% if claim.auto_rejected_at %}
+              · Flagged on {{ claim.auto_rejected_at|date:"M d, Y H:i" }}
+            {% endif %}
+          </div>
+        </div>
+        <span class="ms-auto badge bg-danger text-white px-3 py-2" style="font-size:.78rem;">
+          {{ claim.rejection_reasons|length }} rule{{ claim.rejection_reasons|length|pluralize }}
+        </span>
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% for reason in claim.rejection_reasons %}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-3 bg-white border" style="border-color:#fecaca!important;">
+                <div class="d-flex align-items-start gap-2 mb-1">
+                  <i class="bi
+                    {% if reason.code == 'late_submission' %}bi-calendar-x{% elif reason.code == 'claimant_licence_expired' %}bi-person-x-fill{% elif reason.code == 'tp_licence_expired' %}bi-people-fill{% else %}bi-exclamation-triangle-fill{% endif %}
+                    text-danger me-1 fs-5"></i>
+                  <div class="flex-grow-1">
+                    <div class="fw-bold" style="color:#7f1d1d;font-size:.88rem;">{{ reason.label }}</div>
+                    <div class="text-muted small mt-1">{{ reason.detail }}</div>
+                    {% if reason.days_elapsed %}
+                      <div class="mt-2">
+                        <span class="badge text-bg-danger-subtle text-danger" style="font-size:.68rem;">
+                          <i class="bi bi-hourglass-split me-1"></i>{{ reason.days_elapsed }} days between incident and submission
+                        </span>
+                      </div>
+                    {% endif %}
+                    {% if reason.expiry_date %}
+                      <div class="mt-2">
+                        <span class="badge text-bg-danger-subtle text-danger" style="font-size:.68rem;">
+                          <i class="bi bi-calendar-event me-1"></i>Expired on {{ reason.expiry_date }}
+                        </span>
+                        {% if reason.document %}
+                          <span class="badge text-bg-warning-subtle text-warning-emphasis ms-1" style="font-size:.68rem;">
+                            <i class="bi bi-file-earmark-text me-1"></i>{{ reason.document }}
+                          </span>
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="mt-3 pt-3 border-top border-danger-subtle text-muted small">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>Note:</strong> This claim was flagged by the system rules above.
+          If you believe a rule fired incorrectly, fix the underlying data
+          (e.g. re-upload a valid licence or correct the incident date) and
+          re-open the claim to clear the reasons.
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Anchor for JS to inject the async recommendation panel when no cached result exists #}
+    {% if not recommendation or claim.recommendation_dismissed_at %}
+    <div id="rec-panel-anchor"></div>
+    {% endif %}
+
+    {% if recommendation and not claim.recommendation_dismissed_at %}
+    <!-- 🤖  System Recommendation (Approve / Reject) -->
+    <div class="section-card mb-4" data-rec-panel style="{% if recommendation.action == 'reject' %}border:1px solid #fecaca;background:#fff5f5;border-left:6px solid #dc2626;{% elif recommendation.action == 'approve' %}border:1px solid #bbf7d0;background:#f0fdf4;border-left:6px solid #16a34a;{% else %}border:1px solid #fde68a;background:#fefce8;border-left:6px solid #d97706;{% endif %}">
+      <div class="sc-header">
+        <div class="sc-icon" style="{% if recommendation.action == 'reject' %}background:#fee2e2;color:#b91c1c;{% elif recommendation.action == 'approve' %}background:#dcfce7;color:#166534;{% else %}background:#fef3c7;color:#92400e;{% endif %}">
+          <i class="bi {% if recommendation.action == 'reject' %}bi-hand-thumbs-down-fill{% elif recommendation.action == 'approve' %}bi-hand-thumbs-up-fill{% else %}bi-lightbulb-fill{% endif %}"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div style="font-size:1rem;font-weight:700;{% if recommendation.action == 'reject' %}color:#7f1d1d;{% elif recommendation.action == 'approve' %}color:#14532d;{% else %}color:#78350f;{% endif %}">
+            {{ recommendation.headline }}
+          </div>
+          <div class="text-muted small mt-1 d-flex align-items-center gap-3 flex-wrap">
+            <span>
+              <strong>Confidence:&nbsp;</strong>
+              <span class="fw-bold" style="{% if recommendation.confidence >= 85 %}{% if recommendation.action == 'reject' %}color:#7f1d1d;{% elif recommendation.action == 'approve' %}color:#166534;{% else %}color:#92400e;{% endif %}{% else %}color:#6b7280;{% endif %}">
+                {% if recommendation.confidence <= 1 %}{% widthratio recommendation.confidence 1 100 %}{% else %}{{ recommendation.confidence|floatformat:0 }}{% endif %}%
+              </span>
+            </span>
+            <div class="progress flex-grow-1" style="max-width:280px;height:8px;">
+              <div class="progress-bar {% if recommendation.action == 'reject' %}bg-danger{% elif recommendation.action == 'approve' %}bg-success{% else %}bg-warning{% endif %}"
+                role="progressbar"
+                style="width:{% if recommendation.confidence <= 1 %}{% widthratio recommendation.confidence 1 100 %}{% else %}{{ recommendation.confidence|floatformat:0 }}{% endif %}%;border-radius:100px;"></div>
+            </div>
+            {% if recommendation.evaluated_at %}
+              <span class="text-muted small">
+                <i class="bi bi-clock-history me-1"></i>Evaluated {{ recommendation.evaluated_at }}
+              </span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap ms-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm" style="border-radius:10px;" id="toggleReasonsBtn" onclick="toggleReasons()">
+            <i class="bi bi-chevron-up"></i> Hide Reasons
+          </button>
+          {% if claim.status not in 'approved,rejected' %}
+            {% if recommendation.action == 'approve' %}
+              <form method="post" action="{% url 'update_claim_status' claim.pk %}" class="m-0">
+                {% csrf_token %}<input type="hidden" name="status" value="approved">
+                <button type="submit" class="btn btn-success btn-sm d-flex align-items-center gap-1 shadow-sm" style="border-radius:10px;">
+                  <i class="bi bi-check-circle-fill"></i> Accept (Approve)
+                </button>
+              </form>
+            {% elif recommendation.action == 'reject' %}
+              <form method="post" action="{% url 'update_claim_status' claim.pk %}" class="m-0">
+                {% csrf_token %}<input type="hidden" name="status" value="rejected">
+                <button type="submit" class="btn btn-danger btn-sm d-flex align-items-center gap-1 shadow-sm" style="border-radius:10px;">
+                  <i class="bi bi-x-circle-fill"></i> Accept (Reject)
+                </button>
+              </form>
+            {% endif %}
+            <form method="post" action="{% url 'dismiss_recommendation' claim.pk %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm" style="border-radius:10px;">
+                <i class="bi bi-x-lg"></i> Ignore
+              </button>
+            </form>
+            <a href="?refresh_recommendation=1" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 shadow-sm" style="border-radius:10px;" title="Re-run the system analysis">
+              <i class="bi bi-arrow-clockwise"></i> Refresh
+            </a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="sc-body" id="recommendationReasons" style="border-top:1px solid var(--gray-200);">
+        {% if recommendation.factors %}
+        <div class="row g-3">
+          {% for factor in recommendation.factors %}
+            {% if factor.type == 'con' %}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-3 bg-white border" style="border-color:#fecaca!important;">
+                <div class="d-flex align-items-start gap-2 mb-1">
+                  <i class="bi {{ factor.icon }} text-danger fs-5 me-1"></i>
+                  <div class="flex-grow-1">
+                    {% if factor.label %}<div class="fw-bold text-danger-emphasis" style="font-size:.88rem;">{{ factor.label }}</div>{% endif %}
+                    <div class="text-muted small mt-1">{{ factor.text }}</div>
+                  </div>
+                  <span class="badge text-bg-danger-subtle text-danger" style="font-size:.75rem;padding:.35em .5em;"><i class="bi bi-x-lg"></i></span>
+                </div>
+              </div>
+            </div>
+            {% elif factor.type == 'pro' %}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-3 bg-white border" style="border-color:#bbf7d0!important;">
+                <div class="d-flex align-items-start gap-2 mb-1">
+                  <i class="bi {{ factor.icon }} text-success fs-5 me-1"></i>
+                  <div class="flex-grow-1">
+                    {% if factor.label %}<div class="fw-bold text-success-emphasis" style="font-size:.88rem;">{{ factor.label }}</div>{% endif %}
+                    <div class="text-muted small mt-1">{{ factor.text }}</div>
+                  </div>
+                  <span class="badge text-bg-success-subtle text-success" style="font-size:.75rem;padding:.35em .5em;"><i class="bi bi-check-lg"></i></span>
+                </div>
+              </div>
+            </div>
+            {% else %}
+            <div class="col-12 col-md-6">
+              <div class="p-3 rounded-3 bg-white border" style="border-color:#e5e7eb!important;">
+                <div class="d-flex align-items-start gap-2 mb-1">
+                  <i class="bi {{ factor.icon }} text-secondary fs-5 me-1"></i>
+                  <div class="flex-grow-1">
+                    {% if factor.label %}<div class="fw-bold text-secondary-emphasis" style="font-size:.88rem;">{{ factor.label }}</div>{% endif %}
+                    <div class="text-muted small mt-1">{{ factor.text }}</div>
+                  </div>
+                  <span class="badge text-bg-secondary-subtle text-secondary" style="font-size:.65rem;"><i class="bi bi-info-circle me-1"></i>INFO</span>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="mt-3 pt-3 border-top small text-muted">
+          <i class="bi bi-lightbulb me-1"></i>
+          <strong>How this works:</strong> The system checks whether uploaded driver licences are expired, whether the claim was submitted within 30 days of the incident date, and whether vehicle damage was detected on the uploaded images.
+          {% if recommendation.action == 'reject' %}If any check fails, it suggests <strong>REJECT</strong>.{% else %}When all checks pass, it suggests <strong>APPROVE</strong>.{% endif %}
+          This is a suggestion only — press <strong>Accept</strong> to apply it, or <strong>Ignore</strong> to review manually.
+        </div>
+      </div>
+    </div>
+    {% elif recommendation and claim.recommendation_dismissed_at %}
+    <!-- 💤  Recommendation dismissed (audit trail) -->
+    <div class="section-card mb-4" style="border:1px solid #e5e7eb;background:#fafafa;border-left:6px solid #9ca3af;">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#f3f4f6;color:#4b5563;"><i class="bi bi-eye-slash-fill"></i></div>
+        <div>
+          <span style="font-size:.95rem;font-weight:700;color:#374151;">System recommendation dismissed — {{ claim.dismissed_by_display|default:"Unknown staff" }}</span>
+          <div class="text-muted" style="font-size:.72rem;">
+            The reviewer chose to ignore the system's suggestion and proceed with manual review.
+            {% if claim.recommendation_dismissed_at %} · {{ claim.recommendation_dismissed_at|date:"M d, Y H:i" }}{% endif %}
+            · Original suggestion:
+            <strong>{% if recommendation.action == 'reject' %}REJECT{% elif recommendation.action == 'approve' %}APPROVE{% else %}MANUAL REVIEW{% endif %}</strong>
+            ({% if recommendation.confidence <= 1 %}{% widthratio recommendation.confidence 1 100 %}{% else %}{{ recommendation.confidence|floatformat:0 }}{% endif %}% confidence).
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ① Incident Details -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="bi bi-calendar-event"></i></div>
+        Incident Details
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-calendar me-1"></i>Incident Date</div>
+              <div class="dt-value">{{ claim.incident_date|date:"l, F j, Y" }}</div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-geo-alt me-1"></i>Incident Location</div>
+              <div class="dt-value">{{ claim.incident_location }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div class="dt-label mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>Warning Signs at Time of Incident</div>
+          {% if claim.warning_signs %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for sign in claim.warning_signs %}
+                <span class="badge bg-warning-subtle text-warning" style="font-size:.72rem;font-weight:600;"><i class="bi bi-exclamation-triangle me-1"></i>{{ sign }}</span>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-muted" style="font-size:.82rem;"><i class="bi bi-dash-circle me-1"></i>None indicated by claimant.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ② Claimant Information -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#dcfce7;color:#15803d;"><i class="bi bi-person-circle"></i></div>
+        Claimant Information
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          <div class="col-sm-6"><div class="detail-tile"><div class="dt-label">First Name</div><div class="dt-value">{{ claim.first_name }}</div></div></div>
+          <div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Last Name</div><div class="dt-value">{{ claim.last_name }}</div></div></div>
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-envelope me-1"></i>Email</div>
+              <div class="dt-value"><a href="mailto:{{ claim.claimant_email }}" class="text-primary">{{ claim.claimant_email }}</a></div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-telephone me-1"></i>Phone</div>
+              <div class="dt-value"><a href="tel:{{ claim.claimant_phone }}" class="text-primary">+260 {{ claim.claimant_phone }}</a></div>
+            </div>
+          </div>
+          {% if claim.nrc_number %}
+          <div class="col-sm-6"><div class="detail-tile"><div class="dt-label"><i class="bi bi-credit-card me-1"></i>NRC Number</div><div class="dt-value">{{ claim.nrc_number }}</div></div></div>
+          {% endif %}
+          {% if claim.tpin %}
+          <div class="col-sm-6"><div class="detail-tile"><div class="dt-label"><i class="bi bi-building me-1"></i>TPIN</div><div class="dt-value">{{ claim.tpin }}</div></div></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ Policy Information -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="bi bi-file-earmark-text"></i></div>
+        Policy Information
+      </div>
+      <div class="sc-body">
+        {% if claim.policy_number or claim.cover_type or claim.car_registration_number or claim.car_make %}
+        <div class="row g-3">
+          {% if claim.policy_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Policy Number</div><div class="dt-value">{{ claim.policy_number }}</div></div></div>{% endif %}
+          {% if claim.cover_type %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Cover Type</div><div class="dt-value">{{ claim.get_cover_type_display }}</div></div></div>{% endif %}
+          {% if claim.car_registration_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label"><i class="bi bi-car-front me-1"></i>Registration</div><div class="dt-value text-uppercase">{{ claim.car_registration_number }}</div></div></div>{% endif %}
+          {% if claim.engine_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label"><i class="bi bi-gear me-1"></i>Engine Number</div><div class="dt-value">{{ claim.engine_number }}</div></div></div>{% endif %}
+          {% if claim.car_make %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Make</div><div class="dt-value">{{ claim.car_make }}</div></div></div>{% endif %}
+          {% if claim.car_model %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Model</div><div class="dt-value">{{ claim.car_model }}</div></div></div>{% endif %}
+          {% if claim.car_year %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Year</div><div class="dt-value">{{ claim.car_year }}</div></div></div>{% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No policy information provided.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ③.1 Third Party Information (conditional) -->
+    {% if claim.third_party_first_name or claim.third_party_last_name or claim.third_party_license_number or claim.third_party_nrc_number or claim.third_party_insurer or claim.third_party_policy_number %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#ccfbf1;color:#0f766e;"><i class="bi bi-person"></i></div>
+        Third Party Information
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.third_party_first_name %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">First Name</div><div class="dt-value">{{ claim.third_party_first_name }}</div></div></div>{% endif %}
+          {% if claim.third_party_last_name %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Last Name</div><div class="dt-value">{{ claim.third_party_last_name }}</div></div></div>{% endif %}
+          {% if claim.third_party_license_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">License Number</div><div class="dt-value">{{ claim.third_party_license_number }}</div></div></div>{% endif %}
+          {% if claim.third_party_nrc_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">NRC Number</div><div class="dt-value">{{ claim.third_party_nrc_number }}</div></div></div>{% endif %}
+          {% if claim.third_party_insurer %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Insurer</div><div class="dt-value">{{ claim.third_party_insurer }}</div></div></div>{% endif %}
+          {% if claim.third_party_policy_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Policy Number</div><div class="dt-value">{{ claim.third_party_policy_number }}</div></div></div>{% endif %}
+          {% if claim.third_party_policy_type %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Policy Type</div><div class="dt-value">{{ claim.third_party_policy_type }}</div></div></div>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ③.2 Third Party Vehicle Information (conditional) -->
+    {% if claim.third_party_car_registration_number or claim.third_party_car_make or claim.third_party_car_model %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#ffedd5;color:#c2410c;"><i class="bi bi-car-front-fill"></i></div>
+        Third Party Vehicle Information
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.third_party_car_registration_number %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Registration</div><div class="dt-value text-uppercase">{{ claim.third_party_car_registration_number }}</div></div></div>{% endif %}
+          {% if claim.third_party_car_make %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Make</div><div class="dt-value">{{ claim.third_party_car_make }}</div></div></div>{% endif %}
+          {% if claim.third_party_car_model %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Model</div><div class="dt-value">{{ claim.third_party_car_model }}</div></div></div>{% endif %}
+          {% if claim.third_party_car_year %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Year</div><div class="dt-value">{{ claim.third_party_car_year }}</div></div></div>{% endif %}
+          {% if claim.third_party_vehicle_value %}<div class="col-sm-4"><div class="detail-tile"><div class="dt-label">Vehicle Value</div><div class="dt-value">K{{ claim.third_party_vehicle_value|floatformat:2 }}</div></div></div>{% endif %}
+        </div>
+        
+        {% if claim.third_party_is_hire_purchase %}
+        <div class="row g-3 mt-1">
+          <div class="col-sm-12">
+            <div class="detail-tile">
+              <div class="dt-label">Subject to Hire Purchase/Loan?</div>
+              <div class="dt-value">{{ claim.get_third_party_is_hire_purchase_display|default:claim.third_party_is_hire_purchase|title }}</div>
+            </div>
+          </div>
+          {% if claim.third_party_is_hire_purchase == 'yes' %}
+            {% if claim.third_party_hire_purchase_details %}
+            <div class="col-sm-12">
+              <div class="detail-tile">
+                <div class="dt-label">Hire Purchase Details</div>
+                <div class="dt-value">{{ claim.third_party_hire_purchase_details }}</div>
+              </div>
+            </div>
+            {% endif %}
+            {% if claim.third_party_registered_name %}
+            <div class="col-sm-12">
+              <div class="detail-tile">
+                <div class="dt-label">Vehicle Registered In Whose Name</div>
+                <div class="dt-value">{{ claim.third_party_registered_name }}</div>
+              </div>
+            </div>
+            {% endif %}
+            {% if claim.third_party_white_book %}
+            <div class="col-sm-12 mt-3">
+              <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">White Book</p>
+              <div class="doc-thumb" style="max-width:280px;">
+                <a href="{{ claim.third_party_white_book.url }}" target="_blank"><img src="{{ claim.third_party_white_book.url }}" alt="White Book"></a>
+                <div class="doc-label">White Book <a href="{{ claim.third_party_white_book.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+              </div>
+            </div>
+            {% endif %}
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ③.5 Damage to Vehicle -->
+    <!-- ③.5 Damage to Vehicle — read-only view -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-car-front-fill"></i></div>
+        Damage to Vehicle
+        {% if claim.damaged_parts %}
+        <a href="{% url 'damage_diagram' %}?claim_id={{ claim.pk }}&readonly=1"
+           target="_blank"
+           class="ms-auto btn btn-sm d-flex align-items-center gap-1 fw-semibold"
+           style="background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;border:none;border-radius:8px;padding:.35rem .9rem;font-size:.75rem;text-decoration:none;">
+          <i class="bi bi-diagram-3"></i> View Diagram
+        </a>
+        {% endif %}
+      </div>
+      <div class="sc-body">
+
+        <!-- Parts display — read only -->
+        {% if claim.damaged_parts %}
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          {% for part in claim.damaged_parts %}
+          <span style="display:inline-flex;align-items:center;gap:.35rem;background:#fee2e2;border:1px solid #fecaca;color:#991b1b;font-size:.78rem;font-weight:700;padding:.3rem .8rem;border-radius:20px;">
+            <i class="bi bi-wrench" style="font-size:.65rem;"></i>{{ part }}
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-light border mb-4 py-2 small">
+          <i class="bi bi-info-circle me-1"></i>No damaged parts were selected by the claimant.
+        </div>
+        {% endif %}
+        <!-- Part pricing estimates -->
+        {% if part_pricing_suggestions %}
+        <div>
+          <h6 class="fw-bold mb-3" style="font-size:.85rem;color:var(--gray-900);">
+            <i class="bi bi-currency-dollar text-primary me-2"></i>Suggested Database Parts
+          </h6>
+          <div class="table-responsive">
+            <table class="table mb-0" style="font-size:.82rem;min-width:760px;">
+              <thead style="background:var(--gray-50);">
+                <tr>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Selected Damage</th>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Database Part</th>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Category</th>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Repair Cost</th>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Replacement</th>
+                  <th style="padding:.6rem 1rem;font-size:.68rem;text-transform:uppercase;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Repair Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in part_pricing_suggestions %}
+                <tr style="border-bottom:1px solid var(--gray-100);">
+                  <td style="padding:.7rem 1rem;color:#991b1b;font-weight:700;">{{ item.matched_damage_part }}</td>
+                  <td style="padding:.7rem 1rem;font-weight:700;">{{ item.part_name }}</td>
+                  <td style="padding:.7rem 1rem;color:var(--gray-600);">{{ item.get_category_display }}</td>
+                  <td style="padding:.7rem 1rem;color:#15803d;font-weight:600;">{{ item.repair_cost_range }}</td>
+                  <td style="padding:.7rem 1rem;color:var(--gray-600);">{{ item.replacement_cost_display }}</td>
+                  <td style="padding:.7rem 1rem;color:var(--gray-600);">{{ item.estimated_repair_time|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% elif claim.damaged_parts %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No matching database parts were found for the selected damaged parts. Add matching entries via Admin → Part Pricing.</p>
+        {% else %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No part suggestions because no damaged parts were selected.</p>
+        {% endif %}
+
+      </div>
+    </div>
+
+    <!-- ④ Incident Narrative & AI Consistency Verification -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fef9c3;color:#a16207;"><i class="bi bi-file-text"></i></div>
+        Incident Narrative
+        {% if narrative_analysis %}
+        <span class="ms-auto badge-role {% if narrative_analysis.overall_status == 'passed' %}badge-staff{% elif narrative_analysis.overall_status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}" style="font-size:.75rem;">
+          {% if narrative_analysis.overall_status == 'passed' %}
+            <i class="bi bi-shield-check me-1"></i>Verified Narrative
+          {% elif narrative_analysis.overall_status == 'failed' %}
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>Narrative Warning
+          {% else %}
+            <i class="bi bi-info-circle me-1"></i>Partial Verification
+          {% endif %}
+        </span>
+        {% endif %}
+      </div>
+      <div class="sc-body">
+        <div style="line-height:1.85;font-size:.92rem;color:var(--gray-800);background:var(--gray-50);padding:1rem 1.25rem;border-radius:10px;border:1px solid var(--gray-200);">
+          {{ claim.narrative|linebreaks }}
+        </div>
+
+        {% if narrative_analysis %}
+        <!-- Incident Narrative AI Cross-Verification Card -->
+        <div class="mt-4 pt-3 border-top">
+          <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+            <h6 class="fw-bold mb-0" style="font-size:.88rem;color:var(--gray-900);">
+              <i class="bi bi-cpu-fill text-primary me-1"></i>Narrative Consistency &amp; Extraction Analysis
+            </h6>
+            <span class="small fw-semibold text-muted">
+              Accuracy Confidence Score: <strong class="{% if narrative_analysis.overall_score >= 80 %}text-success{% elif narrative_analysis.overall_score >= 40 %}text-warning{% else %}text-danger{% endif %}">{{ narrative_analysis.overall_score }}%</strong>
+            </span>
+          </div>
+
+          <div class="row g-3">
+            <!-- 1. Location Analysis Box -->
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 border" style="background:#fff;{% if narrative_analysis.location_analysis.status == 'passed' %}border-color:#bbf7d0!important;{% elif narrative_analysis.location_analysis.status == 'failed' %}border-color:#fecaca!important;{% else %}border-color:#fef08a!important;{% endif %}">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <div class="fw-bold" style="font-size:.84rem;color:var(--gray-900);">
+                    <i class="bi bi-geo-alt-fill text-primary me-1"></i>Location Extraction &amp; Match
+                  </div>
+                  <span class="badge {% if narrative_analysis.location_analysis.status == 'passed' %}bg-success-subtle text-success{% elif narrative_analysis.location_analysis.status == 'failed' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning{% endif %}" style="font-size:.68rem;">
+                    {% if narrative_analysis.location_analysis.status == 'passed' %}Verified Location{% elif narrative_analysis.location_analysis.status == 'failed' %}Missing Location{% else %}Partial Location{% endif %}
+                  </span>
+                </div>
+
+                <p class="text-muted mb-2" style="font-size:.78rem;line-height:1.4;">
+                  {{ narrative_analysis.location_analysis.message }}
+                </p>
+
+                <div class="d-flex flex-column gap-1 mt-2 pt-2 border-top" style="font-size:.75rem;">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Town / City:</span>
+                    <span class="fw-bold">
+                      {% if narrative_analysis.location_analysis.detected_towns %}
+                        {{ narrative_analysis.location_analysis.detected_towns|join:", " }} <i class="bi bi-check-circle-fill text-success ms-1"></i>
+                      {% else %}
+                        <span class="text-muted fw-normal">Not specified in text</span>
+                      {% endif %}
+                    </span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Road / Street Name:</span>
+                    <span class="fw-bold">
+                      {% if narrative_analysis.location_analysis.detected_roads %}
+                        {{ narrative_analysis.location_analysis.detected_roads|join:", " }} <i class="bi bi-check-circle-fill text-success ms-1"></i>
+                      {% else %}
+                        <span class="text-muted fw-normal">Not specified in text</span>
+                      {% endif %}
+                    </span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Area / Suburb:</span>
+                    <span class="fw-bold">
+                      {% if narrative_analysis.location_analysis.detected_areas %}
+                        {{ narrative_analysis.location_analysis.detected_areas|join:", " }} <i class="bi bi-check-circle-fill text-success ms-1"></i>
+                      {% else %}
+                        <span class="text-muted fw-normal">Not specified in text</span>
+                      {% endif %}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Damaged Parts AI Cross-Match Box -->
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 border" style="background:#fff;{% if narrative_analysis.parts_analysis.status == 'passed' %}border-color:#bbf7d0!important;{% elif narrative_analysis.parts_analysis.status == 'failed' %}border-color:#fecaca!important;{% else %}border-color:#fef08a!important;{% endif %}">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <div class="fw-bold" style="font-size:.84rem;color:var(--gray-900);">
+                    <i class="bi bi-tools text-primary me-1"></i>Damaged Parts AI Image Cross-Match
+                  </div>
+                  <span class="badge {% if narrative_analysis.parts_analysis.status == 'passed' %}bg-success-subtle text-success{% elif narrative_analysis.parts_analysis.status == 'failed' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning{% endif %}" style="font-size:.68rem;">
+                    {% if narrative_analysis.parts_analysis.status == 'passed' %}Exact AI Match{% elif narrative_analysis.parts_analysis.status == 'failed' %}Part Mismatch{% else %}Partial Match{% endif %}
+                  </span>
+                </div>
+
+                <p class="text-muted mb-2" style="font-size:.78rem;line-height:1.4;">
+                  {{ narrative_analysis.parts_analysis.message }}
+                </p>
+
+                <div class="d-flex flex-column gap-2 mt-2 pt-2 border-top" style="font-size:.75rem;">
+                  <div>
+                    <span class="text-muted me-1">Stated Narrative Parts:</span>
+                    {% if narrative_analysis.parts_analysis.narrative_parts %}
+                      {% for part in narrative_analysis.parts_analysis.narrative_parts %}
+                        <span class="badge bg-light text-dark border me-1">{{ part }}</span>
+                      {% endfor %}
+                    {% else %}
+                      <span class="text-muted fw-normal">None explicitly named in text</span>
+                    {% endif %}
+                  </div>
+                  <div>
+                    <span class="text-muted me-1">AI Image Detected Parts:</span>
+                    {% if narrative_analysis.parts_analysis.ai_detected_parts or narrative_analysis.parts_analysis.form_selected_parts %}
+                      {% for part in narrative_analysis.parts_analysis.ai_detected_parts %}
+                        <span class="badge bg-primary-subtle text-primary border me-1"><i class="bi bi-camera me-1"></i>{{ part }}</span>
+                      {% empty %}
+                        {% for part in narrative_analysis.parts_analysis.form_selected_parts %}
+                          <span class="badge bg-secondary-subtle text-dark border me-1">{{ part }}</span>
+                        {% endfor %}
+                      {% endfor %}
+                    {% else %}
+                      <span class="text-muted fw-normal">No damage detected on images</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ⑤ Accident Evidence -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-images"></i></div>
+        Accident Evidence
+        <span class="ms-auto badge-role badge-user" style="font-size:.7rem;">{{ claim.images.count }} image{{ claim.images.count|pluralize }}</span>
+      </div>
+      <div class="sc-body">
+        <div class="d-flex align-items-start gap-2 mb-3 p-2 rounded-3" style="background:#fefce8;border:1px solid #fde68a;font-size:.8rem;color:#92400e;">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1" style="color:#d97706;"></i>
+          <span><strong>AI can make mistakes.</strong> Damage detection results are AI-generated and may not be fully accurate. Please verify all findings against the original images before making a decision.</span>
+        </div>
+        {% if claim.images.all %}
+        <div class="d-flex flex-column gap-4">
+          {% for image in claim.images.all %}
+          <div style="border:1px solid var(--gray-200);border-radius:12px;overflow:hidden;background:#fff;">
+
+            <!-- Image display: original LEFT, cropped+annotated RIGHT -->
+            <div style="position:relative;">
+
+
+              {% if image.cropped_annotated_image and image.detected_damages %}
+              {# ── Side-by-side layout when we have a crop+annotation ── #}
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid var(--gray-200);">
+
+
+                {# Left panel — original photo with live bounding-box overlay #}
+                <div style="position:relative;border-right:1px solid var(--gray-200);">
+                  <div style="background:#000;padding:.35rem .75rem;font-size:.65rem;font-weight:700;color:#9ca3af;letter-spacing:.06em;text-transform:uppercase;">
+                    <i class="bi bi-image me-1"></i>Original Photo
+                  </div>
+                  <div style="position:relative;">
+                    <a href="{{ image.image.url }}" target="_blank">
+                      <img src="{{ image.image.url }}"
+                           alt="Original — Evidence {{ forloop.counter }}"
+                           loading="lazy"
+                           style="width:100%;height:340px;object-fit:contain;display:block;cursor:zoom-in;background:#111;">
+                    </a>
+                  </div>
+                  {# download button #}
+                  <div style="position:absolute;bottom:.6rem;right:.6rem;">
+                    <a href="{{ image.image.url }}" download
+                       class="btn btn-sm btn-light" style="font-size:.68rem;opacity:.85;">
+                      <i class="bi bi-download me-1"></i>Save
+                    </a>
+                  </div>
+                </div>
+
+
+                {# Right panel — vehicle crop + damage annotations #}
+                <div style="position:relative;">
+                  <div style="background:#1a1a2e;padding:.35rem .75rem;font-size:.65rem;font-weight:700;color:#93c5fd;letter-spacing:.06em;text-transform:uppercase;">
+                    <i class="bi bi-bounding-box me-1"></i>AI — Vehicle Crop &amp; Damage Detection
+                  </div>
+                  <a href="{{ image.cropped_annotated_image.url }}" target="_blank">
+                    <img src="{{ image.cropped_annotated_image.url }}"
+                         alt="Cropped + annotated — Evidence {{ forloop.counter }}"
+                         loading="lazy"
+                         style="width:100%;height:340px;object-fit:contain;display:block;cursor:zoom-in;background:#0f172a;">
+                  </a>
+                  {# AI annotated badge + download #}
+                  <div style="position:absolute;top:.6rem;left:.6rem;">
+                    <span style="background:rgba(220,38,38,.9);color:#fff;font-size:.62rem;font-weight:700;padding:.2rem .55rem;border-radius:6px;letter-spacing:.03em;">
+                      <i class="bi bi-robot me-1"></i>AI Annotated
+                    </span>
+                  </div>
+                  <div style="position:absolute;bottom:.6rem;right:.6rem;display:flex;gap:.4rem;">
+                    <a href="{{ image.cropped_annotated_image.url }}" download
+                       class="btn btn-sm btn-light" style="font-size:.68rem;opacity:.85;">
+                      <i class="bi bi-download me-1"></i>Save
+                    </a>
+                    {% if image.cropped_image %}
+                    <a href="{{ image.cropped_image.url }}" target="_blank"
+                       class="btn btn-sm btn-light" style="font-size:.68rem;opacity:.85;"
+                       title="View crop without annotations">
+                      <i class="bi bi-image me-1"></i>Clean Crop
+                    </a>
+                    {% endif %}
+                  </div>
+                </div>
+
+
+              </div>{# /grid #}
+
+
+              {% elif image.annotated_image %}
+              {# ── Fallback: old annotated image (full-image annotation, no crop) ── #}
+              <div style="position:relative;">
+                <a href="{{ image.annotated_image.url }}" target="_blank">
+                  <img src="{{ image.annotated_image.url }}"
+                       alt="Evidence {{ forloop.counter }} (annotated)"
+                       loading="lazy"
+                       style="width:100%;max-height:420px;object-fit:contain;display:block;cursor:zoom-in;background:#111;">
+                </a>
+              </div>
+              <div style="position:absolute;top:.6rem;right:.6rem;display:flex;gap:.4rem;z-index:10;">
+                <a href="{{ image.annotated_image.url }}" download
+                   class="btn btn-sm btn-light" style="font-size:.72rem;opacity:.9;">
+                  <i class="bi bi-download me-1"></i>Save
+                </a>
+                <a href="{{ image.image.url }}" target="_blank"
+                   class="btn btn-sm btn-light" style="font-size:.72rem;opacity:.9;"
+                   title="View original (no annotations)">
+                  <i class="bi bi-image me-1"></i>Original
+                </a>
+              </div>
+              <div style="position:absolute;top:.6rem;left:.6rem;display:flex;flex-direction:column;gap:.3rem;z-index:10;">
+                <div style="background:rgba(0,0,0,.55);color:#fff;font-size:.68rem;font-weight:700;padding:.25rem .6rem;border-radius:6px;">
+                  Image {{ forloop.counter }}
+                </div>
+                <div style="background:rgba(220,38,38,.85);color:#fff;font-size:.65rem;font-weight:700;padding:.2rem .55rem;border-radius:6px;letter-spacing:.03em;">
+                  <i class="bi bi-bounding-box me-1"></i>AI Annotated
+                </div>
+              </div>
+
+
+              {% else %}
+              {# ── No detections at all — plain original ── #}
+              <div style="position:relative;">
+                <a href="{{ image.image.url }}" target="_blank">
+                  <img src="{{ image.image.url }}"
+                       alt="Evidence {{ forloop.counter }}"
+                       loading="lazy"
+                       style="width:100%;max-height:420px;object-fit:contain;display:block;cursor:zoom-in;background:#111;">
+                </a>
+              </div>
+              <div style="position:absolute;top:.6rem;right:.6rem;display:flex;gap:.4rem;z-index:10;">
+                <a href="{{ image.image.url }}" target="_blank"
+                   class="btn btn-sm btn-light" style="font-size:.72rem;opacity:.9;">
+                  <i class="bi bi-eye me-1"></i>View
+                </a>
+                <a href="{{ image.image.url }}" download
+                   class="btn btn-sm btn-light" style="font-size:.72rem;opacity:.9;">
+                  <i class="bi bi-download me-1"></i>Save
+                </a>
+              </div>
+              <div style="position:absolute;top:.6rem;left:.6rem;z-index:10;">
+                <div style="background:rgba(0,0,0,.55);color:#fff;font-size:.68rem;font-weight:700;padding:.25rem .6rem;border-radius:6px;">
+                  Image {{ forloop.counter }}
+                </div>
+              </div>
+              {% endif %}
+
+
+            </div>{# /position:relative wrapper #}
+
+            <!-- Full metadata table -->
+            <div style="background:var(--gray-50);border-top:1px solid var(--gray-200);padding:1rem 1.25rem;">
+              <p class="text-muted fw-bold mb-2" style="font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;">
+                <i class="bi bi-info-circle me-1"></i>Image Metadata
+              </p>
+              <div class="row g-2">
+
+                <div class="col-sm-6">
+                  <div class="detail-tile">
+                    <div class="dt-label"><i class="bi bi-camera me-1"></i>Date &amp; Time Taken</div>
+                    <div class="dt-value">
+                      {% if image.exif_date_taken %}
+                        {{ image.exif_date_taken|date:"l, M d, Y" }}<br>
+                        <span style="font-size:.8rem;color:var(--gray-600);">{{ image.exif_date_taken|date:"H:i:s" }}</span>
+                      {% else %}
+                        <span class="text-muted">Not available</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-sm-6">
+                  <div class="detail-tile">
+                    <div class="dt-label"><i class="bi bi-file-earmark-image me-1"></i>Date Digitized</div>
+                    <div class="dt-value">
+                      {% if image.exif_date_digitized %}
+                        {{ image.exif_date_digitized|date:"l, M d, Y" }}<br>
+                        <span style="font-size:.8rem;color:var(--gray-600);">{{ image.exif_date_digitized|date:"H:i:s" }}</span>
+                      {% else %}
+                        <span class="text-muted">Not available</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-sm-6">
+                  <div class="detail-tile">
+                    <div class="dt-label"><i class="bi bi-phone me-1"></i>Device</div>
+                    <div class="dt-value">
+                      {% if image.device_display %}
+                        {{ image.device_display }}
+                      {% else %}
+                        <span class="text-muted">Not available</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-sm-6">
+                  <div class="detail-tile">
+                    <div class="dt-label"><i class="bi bi-geo-alt me-1"></i>GPS Coordinates</div>
+                    <div class="dt-value">
+                      {% if image.gps_display %}
+                        <span style="color:#2563eb;font-family:monospace;font-size:.85rem;">{{ image.gps_display }}</span>
+                      {% else %}
+                        <span class="text-muted">Not available</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-12">
+                  <div class="detail-tile">
+                    <div class="dt-label"><i class="bi bi-pin-map me-1"></i>Resolved Location</div>
+                    <div class="dt-value">
+                      {% if image.exif_gps_latitude %}
+                        <span id="loc-{{ image.id }}">
+                          {% if image.exact_location_display %}
+                            <i class="bi bi-geo-alt-fill me-1" style="color:#10b981;"></i>{{ image.exact_location_display }}
+                          {% else %}
+                            <span class="text-muted small"><i class="spinner-border spinner-border-sm me-1" role="status"></i>Resolving address…</span>
+                          {% endif %}
+                        </span>
+                        <br>
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ image.exif_gps_latitude }},{{ image.exif_gps_longitude }}"
+                           target="_blank" class="btn btn-sm mt-2" style="font-size:.72rem;border:1.5px solid var(--gray-200);border-radius:8px;padding:.25rem .75rem;color:var(--primary);background:#fff;">
+                          <i class="bi bi-map me-1"></i>Open in Google Maps
+                        </a>
+                      {% else %}
+                        <span class="text-muted">No GPS data — location unavailable</span>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+
+              </div><!-- /row -->
+
+              <!-- Damage Detection -->
+              <div class="mt-3">
+                <p class="text-muted fw-bold mb-2" style="font-size:.68rem;text-transform:uppercase;letter-spacing:.07em;">
+                  <i class="bi bi-tools me-1"></i>Damage Detection
+                </p>
+                
+                {% if image.detected_damages %}
+                <div class="ocr-card ocr-passed">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="bi bi-exclamation-diamond-fill text-warning"></i>
+                        <span class="fw-semibold" style="font-size:.87rem;">Detected Damages</span>
+                        <span class="ms-auto badge-role badge-user">{{ image.detected_damages|length }} part(s)</span>
+                    </div>
+                    <ul class="mb-0" style="font-size:.82rem;">
+                        {% for damage in image.detected_damages %}
+                        <li>
+                            <strong>{{ damage.part }}</strong>
+                            {% if damage.original_label %}
+                            <span class="text-muted">({{ damage.original_label }}, confidence: {{ damage.confidence|floatformat:2 }})</span>
+                            {% else %}
+                            <span class="text-muted">(confidence: {{ damage.confidence|floatformat:2 }})</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                
+                <!-- Quick action to auto-fill damaged parts -->
+                <div class="mt-2">
+                  <button 
+                    class="btn btn-sm btn-outline-primary" 
+                    onclick="autoFillDamagedParts({{ claim.pk }}, [{% for damage in image.detected_damages %}'{{ damage.part|escapejs }}'{% if not forloop.last %},{% endif %}{% endfor %}])"
+                  >
+                    <i class="bi bi-magic me-1"></i>Auto-fill to Claim
+                  </button>
+                </div>
+                {% else %}
+                <div class="alert alert-light border py-2 small">
+                  <i class="bi bi-info-circle me-1"></i>No damages detected in this image (or model not yet trained).
+                </div>
+                {% endif %}
+              </div>
+
+              <!-- Timestamp mismatch warning -->
+              {% if image.exif_date_taken and claim.incident_date %}
+                {% if image.exif_date_taken.date != claim.incident_date %}
+                <div class="alert mt-3 mb-0 d-flex align-items-start gap-2 py-2" style="background:#fefce8;border:1.5px solid #fde68a;border-radius:10px;font-size:.8rem;">
+                  <i class="bi bi-exclamation-triangle-fill text-warning mt-1" style="flex-shrink:0;"></i>
+                  <div>
+                    <strong>Timestamp discrepancy:</strong> Image taken on
+                    <strong>{{ image.exif_date_taken|date:"M d, Y" }}</strong> but incident date is
+                    <strong>{{ claim.incident_date|date:"M d, Y" }}</strong>.
+                    This may warrant further investigation.
+                  </div>
+                </div>
+                {% endif %}
+              {% endif %}
+
+            </div><!-- /metadata -->
+          </div><!-- /image block -->
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No images uploaded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ⑤.1 Driver's Licence Summary (below accident images) -->
+    {% if claim.drivers_license_front or claim.drivers_license_back %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#e0f2fe;color:#0369a1;"><i class="bi bi-person-vcard"></i></div>
+        Driver's Licence
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.drivers_license_front %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.drivers_license_front.url }}" target="_blank"><img src="{{ claim.drivers_license_front.url }}" alt="DL Front"></a><div class="doc-label">Licence Front <a href="{{ claim.drivers_license_front.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+          {% if claim.drivers_license_back %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.drivers_license_back.url }}" target="_blank"><img src="{{ claim.drivers_license_back.url }}" alt="DL Back"></a><div class="doc-label">Licence Back <a href="{{ claim.drivers_license_back.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+        </div>
+        {% if not ocr_results %}
+        {# Try showing cached OCR results if no fresh session results #}
+        {% if ocr_cache.drivers_license_front %}
+        {% with cached=ocr_cache.drivers_license_front %}
+        {% if cached %}
+        <div class="mt-3 d-flex flex-column gap-2">
+          <div class="ocr-card {% if cached.status == 'failed' %}ocr-failed{% elif cached.status == 'passed' %}ocr-passed{% else %}ocr-inconclusive{% endif %}">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <i class="bi bi-{% if cached.status == 'passed' %}check-circle-fill text-success{% elif cached.status == 'failed' %}x-circle-fill text-danger{% else %}exclamation-circle-fill text-warning{% endif %}"></i>
+              <span class="fw-semibold" style="font-size:.87rem;">{{ cached.label }}</span>
+              <span class="ms-auto d-flex align-items-center gap-1">
+                <span class="badge-role {% if cached.status == 'passed' %}badge-staff{% elif cached.status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}">{{ cached.status|capfirst }}</span>
+                {% with badge=cached.ocr_source|ocr_badge %}
+                <span title="{{ badge.label }}" style="display:inline-flex;align-items:center;gap:.25rem;background:{{ badge.bg }};border:1px solid {{ badge.bdr }};color:{{ badge.txt }};font-size:.65rem;font-weight:700;padding:.15rem .5rem;border-radius:20px;">
+                  <i class="bi {{ badge.icon }}" style="font-size:.6rem;"></i>{{ badge.label }}
+                </span>
+                {% endwith %}
+              </span>
+            </div>
+            {% if cached.expiry_date %}
+            <div class="mt-1 d-flex align-items-center gap-2 flex-wrap">
+              <span style="font-size:.82rem;font-weight:700;color:{% if cached.status == 'failed' %}#dc2626{% else %}#16a34a{% endif %};">
+                <i class="bi bi-calendar-event me-1"></i>Expiry: {{ cached.expiry_date }}
+              </span>
+            </div>
+            {% endif %}
+            <p class="text-muted mb-0 mt-1" style="font-size:.78rem;">{{ cached.message }}</p>
+          </div>
+        </div>
+        {% else %}
+        <div class="mt-3 text-muted" style="font-size:.83rem;">
+          <i class="bi bi-info-circle me-1"></i>No licence analysis available. Open this claim via the claims list to run analysis.
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% elif ocr_cache.driver_license_image %}
+        {% with cached=ocr_cache.driver_license_image %}
+        {% if cached %}
+        <div class="mt-3 d-flex flex-column gap-2">
+          <div class="ocr-card {% if cached.status == 'failed' %}ocr-failed{% elif cached.status == 'passed' %}ocr-passed{% else %}ocr-inconclusive{% endif %}">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <i class="bi bi-{% if cached.status == 'passed' %}check-circle-fill text-success{% elif cached.status == 'failed' %}x-circle-fill text-danger{% else %}exclamation-circle-fill text-warning{% endif %}"></i>
+              <span class="fw-semibold" style="font-size:.87rem;">{{ cached.label }}</span>
+              <span class="ms-auto d-flex align-items-center gap-1">
+                <span class="badge-role {% if cached.status == 'passed' %}badge-staff{% elif cached.status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}">{{ cached.status|capfirst }}</span>
+                {% with badge=cached.ocr_source|ocr_badge %}
+                <span title="{{ badge.label }}" style="display:inline-flex;align-items:center;gap:.25rem;background:{{ badge.bg }};border:1px solid {{ badge.bdr }};color:{{ badge.txt }};font-size:.65rem;font-weight:700;padding:.15rem .5rem;border-radius:20px;">
+                  <i class="bi {{ badge.icon }}" style="font-size:.6rem;"></i>{{ badge.label }}
+                </span>
+                {% endwith %}
+              </span>
+            </div>
+            {% if cached.expiry_date %}
+            <div class="mt-1 d-flex align-items-center gap-2 flex-wrap">
+              <span style="font-size:.82rem;font-weight:700;color:{% if cached.status == 'failed' %}#dc2626{% else %}#16a34a{% endif %};">
+                <i class="bi bi-calendar-event me-1"></i>Expiry: {{ cached.expiry_date }}
+              </span>
+            </div>
+            {% endif %}
+            <p class="text-muted mb-0 mt-1" style="font-size:.78rem;">{{ cached.message }}</p>
+          </div>
+        </div>
+        {% else %}
+        <div class="mt-3 text-muted" style="font-size:.83rem;">
+          <i class="bi bi-info-circle me-1"></i>No licence analysis available. Open this claim via the claims list to run analysis.
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% else %}
+        <div class="mt-3 text-muted" style="font-size:.83rem;">
+          <i class="bi bi-info-circle me-1"></i>No licence analysis available. Open this claim via the claims list to run analysis.
+        </div>
+        {% endif %}
+        {% endif %}
+        {% if ocr_results %}
+        <div class="mt-3 d-flex flex-column gap-2" id="ocr-driver">
+          {% for item in ocr_results %}
+          {% if not item.is_third_party %}
+          <div class="ocr-card {% if item.status == 'failed' %}ocr-failed{% elif item.status == 'passed' %}ocr-passed{% else %}ocr-inconclusive{% endif %}">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <i class="bi bi-{% if item.status == 'passed' %}check-circle-fill text-success{% elif item.status == 'failed' %}x-circle-fill text-danger{% else %}exclamation-circle-fill text-warning{% endif %}"></i>
+              <span class="fw-semibold" style="font-size:.87rem;">{{ item.label }}</span>
+              <span class="ms-auto d-flex align-items-center gap-1">
+                <span class="badge-role {% if item.status == 'passed' %}badge-staff{% elif item.status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}">{{ item.status|capfirst }}</span>
+                {% with badge=item.ocr_source|ocr_badge %}
+                <span title="{{ badge.label }}" style="display:inline-flex;align-items:center;gap:.25rem;background:{{ badge.bg }};border:1px solid {{ badge.bdr }};color:{{ badge.txt }};font-size:.65rem;font-weight:700;padding:.15rem .5rem;border-radius:20px;">
+                  <i class="bi {{ badge.icon }}" style="font-size:.6rem;"></i>{{ badge.label }}
+                </span>
+                {% endwith %}
+              </span>
+            </div>
+            {% if item.expiry_date %}
+            <div class="mt-1 d-flex align-items-center gap-2">
+              <span style="font-size:.85rem;font-weight:700;color:{% if item.status == 'failed' %}#dc2626{% else %}#16a34a{% endif %};">
+                <i class="bi bi-calendar-event me-1"></i>Expiry: {{ item.expiry_date }}
+              </span>
+            </div>
+            {% endif %}
+            <p class="text-muted mb-0 mt-1" style="font-size:.78rem;">{{ item.message }}</p>
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑤.2 Third Party Driver's Licence Summary (below accident images) -->
+    {% if claim.third_party_drivers_license_front or claim.third_party_drivers_license_back %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#ccfbf1;color:#0f766e;"><i class="bi bi-person-vcard"></i></div>
+        Third Party Driver's Licence
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.third_party_drivers_license_front %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.third_party_drivers_license_front.url }}" target="_blank"><img src="{{ claim.third_party_drivers_license_front.url }}" alt="TP Licence Front"></a><div class="doc-label">Licence Front <a href="{{ claim.third_party_drivers_license_front.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+          {% if claim.third_party_drivers_license_back %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.third_party_drivers_license_back.url }}" target="_blank"><img src="{{ claim.third_party_drivers_license_back.url }}" alt="TP Licence Back"></a><div class="doc-label">Licence Back <a href="{{ claim.third_party_drivers_license_back.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+        </div>
+        {% if not ocr_results %}
+        {# Try showing cached OCR results for third party #}
+        {% with cached=ocr_cache.third_party_drivers_license_front %}
+        {% if cached %}
+        <div class="mt-3 d-flex flex-column gap-2">
+          <div class="ocr-card {% if cached.status == 'failed' %}ocr-failed{% elif cached.status == 'passed' %}ocr-passed{% else %}ocr-inconclusive{% endif %}">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <i class="bi bi-{% if cached.status == 'passed' %}check-circle-fill text-success{% elif cached.status == 'failed' %}x-circle-fill text-danger{% else %}exclamation-circle-fill text-warning{% endif %}"></i>
+              <span class="fw-semibold" style="font-size:.87rem;">{{ cached.label }}</span>
+              <span class="ms-auto d-flex align-items-center gap-1">
+                <span class="badge-role {% if cached.status == 'passed' %}badge-staff{% elif cached.status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}">{{ cached.status|capfirst }}</span>
+                {% with badge=cached.ocr_source|ocr_badge %}
+                <span title="{{ badge.label }}" style="display:inline-flex;align-items:center;gap:.25rem;background:{{ badge.bg }};border:1px solid {{ badge.bdr }};color:{{ badge.txt }};font-size:.65rem;font-weight:700;padding:.15rem .5rem;border-radius:20px;">
+                  <i class="bi {{ badge.icon }}" style="font-size:.6rem;"></i>{{ badge.label }}
+                </span>
+                {% endwith %}
+              </span>
+            </div>
+            {% if cached.expiry_date %}
+            <div class="mt-1">
+              <span style="font-size:.82rem;font-weight:700;color:{% if cached.status == 'failed' %}#dc2626{% else %}#16a34a{% endif %};">
+                <i class="bi bi-calendar-event me-1"></i>Expiry: {{ cached.expiry_date }}
+              </span>
+            </div>
+            {% endif %}
+            <p class="text-muted mb-0 mt-1" style="font-size:.78rem;">{{ cached.message }}</p>
+          </div>
+        </div>
+        {% else %}
+        <div class="mt-3" id="ocr-tp-placeholder">
+          <div class="d-flex align-items-center gap-2 text-muted" style="font-size:.83rem;">
+            <i class="bi bi-info-circle"></i>
+            <span>No third party licence analysis available. Open via claims list to run analysis.</span>
+          </div>
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% endif %}
+        {% if ocr_results %}
+        <div class="mt-3 d-flex flex-column gap-2" id="ocr-tp">
+          {% for item in ocr_results %}
+          {% if item.is_third_party %}
+          <div class="ocr-card {% if item.status == 'failed' %}ocr-failed{% elif item.status == 'passed' %}ocr-passed{% else %}ocr-inconclusive{% endif %}">
+            <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+              <i class="bi bi-{% if item.status == 'passed' %}check-circle-fill text-success{% elif item.status == 'failed' %}x-circle-fill text-danger{% else %}exclamation-circle-fill text-warning{% endif %}"></i>
+              <span class="fw-semibold" style="font-size:.87rem;">{{ item.label }}</span>
+              <span class="ms-auto d-flex align-items-center gap-1">
+                <span class="badge-role {% if item.status == 'passed' %}badge-staff{% elif item.status == 'failed' %}badge-superuser{% else %}badge-user{% endif %}">{{ item.status|capfirst }}</span>
+                {% with badge=item.ocr_source|ocr_badge %}
+                <span title="{{ badge.label }}" style="display:inline-flex;align-items:center;gap:.25rem;background:{{ badge.bg }};border:1px solid {{ badge.bdr }};color:{{ badge.txt }};font-size:.65rem;font-weight:700;padding:.15rem .5rem;border-radius:20px;">
+                  <i class="bi {{ badge.icon }}" style="font-size:.6rem;"></i>{{ badge.label }}
+                </span>
+                {% endwith %}
+              </span>
+            </div>
+            {% if item.expiry_date %}
+            <div class="mt-1">
+              <span style="font-size:.85rem;font-weight:700;color:{% if item.status == 'failed' %}#dc2626{% else %}#16a34a{% endif %};">
+                <i class="bi bi-calendar-event me-1"></i>Expiry: {{ item.expiry_date }}
+              </span>
+            </div>
+            {% endif %}
+            <p class="text-muted mb-0 mt-1" style="font-size:.78rem;">{{ item.message }}</p>
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑥ Identity Documents (NRC only — DL moved above) -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#e0f2fe;color:#0369a1;"><i class="bi bi-card-heading"></i></div>
+        Identity Documents
+      </div>
+      <div class="sc-body">
+        {% if claim.nrc_front or claim.nrc_back %}
+        <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">National Registration Card</p>
+        <div class="row g-3">
+          {% if claim.nrc_front %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.nrc_front.url }}" target="_blank"><img src="{{ claim.nrc_front.url }}" alt="NRC Front"></a><div class="doc-label">NRC Front <a href="{{ claim.nrc_front.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+          {% if claim.nrc_back %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.nrc_back.url }}" target="_blank"><img src="{{ claim.nrc_back.url }}" alt="NRC Back"></a><div class="doc-label">NRC Back <a href="{{ claim.nrc_back.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No identity documents uploaded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ⑦ Police Report -->
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="bi bi-shield-check"></i></div>
+        Police Report
+      </div>
+      <div class="sc-body">
+        {% if claim.police_report %}
+        <div class="doc-thumb" style="max-width:420px;">
+          <a href="{{ claim.police_report.url }}" target="_blank"><img src="{{ claim.police_report.url }}" alt="Police Report" style="height:220px;"></a>
+          <div class="doc-label">Police Report <a href="{{ claim.police_report.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No police report uploaded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ⑦.1 Garage Quotation (conditional) -->
+    {% if claim.garage_quotation %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="bi bi-receipt"></i></div>
+        Garage Quotation
+      </div>
+      <div class="sc-body">
+        <div class="doc-thumb" style="max-width:420px;">
+          <a href="{{ claim.garage_quotation.url }}" target="_blank"><img src="{{ claim.garage_quotation.url }}" alt="Garage Quotation" style="height:220px;"></a>
+          <div class="doc-label">Garage Quotation <a href="{{ claim.garage_quotation.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑦.2 Other Property Damaged (conditional) -->
+    {% if claim.other_property_type or claim.other_property_nature_of_damage or claim.other_property_estimated_cost or claim.other_property_image %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#ffedd5;color:#c2410c;"><i class="bi bi-building-exclamation"></i></div>
+        Other Property Damaged
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.other_property_type %}
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-tag me-1"></i>Type of Property</div>
+              <div class="dt-value">{{ claim.other_property_type }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if claim.other_property_estimated_cost %}
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-currency-dollar me-1"></i>Estimated Cost (ZMW)</div>
+              <div class="dt-value">K{{ claim.other_property_estimated_cost|floatformat:2 }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if claim.other_property_nature_of_damage %}
+          <div class="col-12">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-file-text me-1"></i>Nature of Damage</div>
+              <div class="dt-value" style="white-space:pre-line;">{{ claim.other_property_nature_of_damage }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% if claim.other_property_image %}
+        <div class="mt-3">
+          <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">Damage Photo</p>
+          <div class="doc-thumb" style="max-width:420px;">
+            <a href="{{ claim.other_property_image.url }}" target="_blank"><img src="{{ claim.other_property_image.url }}" alt="Other Property Damage" style="height:200px;"></a>
+            <div class="doc-label">Property Damage Image <a href="{{ claim.other_property_image.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑦.3 Personal Injuries (conditional) -->
+    {% if claim.personal_injury_first_name or claim.personal_injury_last_name or claim.personal_injury_nature or claim.personal_injury_medical_report %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-heart-pulse"></i></div>
+        Personal Injuries
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.personal_injury_first_name %}
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label">First Name</div>
+              <div class="dt-value">{{ claim.personal_injury_first_name }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if claim.personal_injury_last_name %}
+          <div class="col-sm-6">
+            <div class="detail-tile">
+              <div class="dt-label">Last Name</div>
+              <div class="dt-value">{{ claim.personal_injury_last_name }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if claim.personal_injury_nature %}
+          <div class="col-12">
+            <div class="detail-tile">
+              <div class="dt-label"><i class="bi bi-file-medical me-1"></i>Nature of Injury</div>
+              <div class="dt-value" style="white-space:pre-line;">{{ claim.personal_injury_nature }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% if claim.personal_injury_medical_report %}
+        <div class="mt-3">
+          <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">Medical Report / Death Record</p>
+          <div class="doc-thumb" style="max-width:420px;">
+            <a href="{{ claim.personal_injury_medical_report.url }}" target="_blank"><img src="{{ claim.personal_injury_medical_report.url }}" alt="Medical Report" style="height:220px;"></a>
+            <div class="doc-label">Medical Report / Death Record <a href="{{ claim.personal_injury_medical_report.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑧ Driver Information (conditional) -->
+    {% if claim.driver_first_name or claim.driver_last_name or claim.driver_nrc or claim.driver_license_number %}
+    <div class="section-card">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fef9c3;color:#a16207;"><i class="bi bi-person-badge"></i></div>
+        Driver Information <small class="ms-1 text-muted fw-normal" style="font-size:.72rem;">(Not the policyholder)</small>
+      </div>
+      <div class="sc-body">
+        <div class="row g-3">
+          {% if claim.driver_first_name %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">First Name</div><div class="dt-value">{{ claim.driver_first_name }}</div></div></div>{% endif %}
+          {% if claim.driver_last_name %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Last Name</div><div class="dt-value">{{ claim.driver_last_name }}</div></div></div>{% endif %}
+          {% if claim.driver_nrc %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">NRC Number</div><div class="dt-value">{{ claim.driver_nrc }}</div></div></div>{% endif %}
+          {% if claim.driver_license_number %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">License Number</div><div class="dt-value">{{ claim.driver_license_number }}</div></div></div>{% endif %}
+          {% if claim.driver_license_class %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">License Class</div><div class="dt-value">{{ claim.driver_license_class }}</div></div></div>{% endif %}
+          {% if claim.driver_relationship %}<div class="col-sm-6"><div class="detail-tile"><div class="dt-label">Relationship</div><div class="dt-value">{{ claim.get_driver_relationship_display }}</div></div></div>{% endif %}
+        </div>
+        {% if claim.driver_license_image %}
+        <div class="mt-3">
+          <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">Driver's License</p>
+          <div class="doc-thumb" style="max-width:280px;">
+            <a href="{{ claim.driver_license_image.url }}" target="_blank"><img src="{{ claim.driver_license_image.url }}" alt="Driver's License"></a>
+            <div class="doc-label">License Image <a href="{{ claim.driver_license_image.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ⑨ OCR Verification removed -->
+
+  </div><!-- /col-lg-8 -->
+
+  <!-- Right sidebar -->
+  <div class="col-lg-4">
+
+    <!-- Status timeline -->
+    <div class="section-card mb-0">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#e0f2fe;color:#0369a1;"><i class="bi bi-clock-history"></i></div>
+        Timeline
+      </div>
+      <div class="sc-body">
+        <div class="tl-item">
+          <div class="tl-dot" style="background:#2563eb;"><i class="bi bi-file-earmark-plus" style="font-size:.65rem;"></i></div>
+          <div class="tl-content">
+            <p class="tl-title">Claim Submitted</p>
+            <p class="tl-time">{{ claim.created_at|date:"M d, Y H:i" }}</p>
+          </div>
+        </div>
+        {% if claim.opened_by_display %}
+        <div class="tl-item">
+          <div class="tl-dot" style="background:#0ea5e9;"><i class="bi bi-eye" style="font-size:.65rem;"></i></div>
+          <div class="tl-content">
+            <p class="tl-title">Opened by {{ claim.opened_by_display }}</p>
+            <p class="tl-time">{{ claim.updated_at|date:"M d, Y H:i" }}</p>
+          </div>
+        </div>
+        {% endif %}
+        {% if claim.status == 'approved' %}
+        <div class="tl-item">
+          <div class="tl-dot" style="background:#10b981;"><i class="bi bi-check-lg" style="font-size:.65rem;"></i></div>
+          <div class="tl-content">
+            <p class="tl-title">Claim Approved</p>
+            <p class="tl-time">{{ claim.updated_at|date:"M d, Y H:i" }}</p>
+          </div>
+        </div>
+        {% elif claim.status == 'rejected' %}
+        <div class="tl-item">
+          <div class="tl-dot" style="background:#ef4444;"><i class="bi bi-x-lg" style="font-size:.65rem;"></i></div>
+          <div class="tl-content">
+            <p class="tl-title">Claim Rejected</p>
+            <p class="tl-time">{{ claim.updated_at|date:"M d, Y H:i" }}</p>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Quick info panel -->
+    <div class="section-card mt-4">
+      <div class="sc-header">
+        <div class="sc-icon" style="background:#fef9c3;color:#a16207;"><i class="bi bi-info-circle"></i></div>
+        Claim Summary
+      </div>
+      <div class="sc-body">
+        <div class="d-flex flex-column gap-2">
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Claim #</span>
+            <span class="fw-bold small">{{ claim.claim_number }}</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Status</span>
+            {% if claim.portal_status %}<span class="status-pill status-{{ claim.portal_status }}" style="font-size:.65rem;">{{ claim.get_portal_status_display }}</span>{% else %}<span class="text-muted small">—</span>{% endif %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Images</span>
+            <span class="fw-bold small">{{ claim.images.count }}</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Province</span>
+            <span class="fw-bold small">{{ claim.province|default:"—" }}</span>
+          </div>
+          {% if claim.car_registration_number %}
+          <div class="d-flex justify-content-between align-items-center py-2">
+            <span class="text-muted small fw-semibold">Vehicle</span>
+            <span class="fw-bold small text-uppercase">{{ claim.car_registration_number }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /col-lg-4 -->
+</div><!-- /row -->
+
+<!-- ⑩ Suggested Garages (registered in the system, sorted best rating first) -->
+<div class="section-card mt-2">
+  <div class="sc-header" style="background:linear-gradient(135deg,#059669,#047857);border-radius:14px 14px 0 0 !important;">
+    <div class="sc-icon" style="background:rgba(255,255,255,.2);color:#fff;"><i class="bi bi-building-check"></i></div>
+    <span class="text-white fw-700">Suggested Garages</span>
+    <span class="ms-auto badge bg-light text-success border border-light" style="font-size:.68rem;">
+      <i class="bi bi-star-fill me-1"></i>Registered Partners
+    </span>
+  </div>
+  <div class="sc-body">
+
+    {% if suggested_garages %}
+
+    <!-- Filter bar -->
+    <div class="d-flex flex-wrap gap-2 mb-4 p-3 rounded-3" style="background:var(--gray-50);border:1px solid var(--gray-200);">
+      <div style="flex:1;min-width:160px;">
+        <label class="form-label" style="font-size:.68rem;margin-bottom:.3rem;">Province</label>
+        <select id="sgProvinceFilter" class="form-select form-select-sm" style="border-radius:8px;font-size:.82rem;">
+          <option value="">All Provinces</option>
+          {% for p in garage_provinces %}
+            <option value="{{ p }}">{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="flex:1;min-width:160px;">
+        <label class="form-label" style="font-size:.68rem;margin-bottom:.3rem;">City</label>
+        <select id="sgCityFilter" class="form-select form-select-sm" style="border-radius:8px;font-size:.82rem;">
+          <option value="">All Cities</option>
+          {% for c in garage_cities %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="d-flex align-items-end">
+        <button id="sgClearFilters" class="btn btn-sm btn-outline-secondary" style="border-radius:8px;font-size:.78rem;height:34px;">
+          <i class="bi bi-x-lg me-1"></i>Clear
+        </button>
+      </div>
+      <div class="d-flex align-items-end ms-auto">
+        <span id="sgCount" class="text-muted" style="font-size:.75rem;line-height:34px;"></span>
+      </div>
+    </div>
+
+    <!-- Garage cards grid — all rendered in DOM, shown/hidden by JS -->
+    <div id="sgGrid" class="row g-3">
+      {% for garage in suggested_garages %}
+      <div class="col-sm-6 col-xl-4 sg-item"
+           data-province="{{ garage.province|lower }}"
+           data-city="{{ garage.city|lower }}"
+           data-garage-id="{{ garage.pk }}"
+           style="display:none;">
+        <div style="border:1px solid var(--gray-200);border-radius:12px;padding:1rem;background:#fff;height:100%;display:flex;flex-direction:column;gap:.5rem;transition:box-shadow .2s;" onmouseover="this.style.boxShadow='0 6px 20px rgba(0,0,0,.08)'" onmouseout="this.style.boxShadow='none'">
+
+          <div class="d-flex align-items-start justify-content-between gap-2">
+            <div class="fw-bold" style="font-size:.9rem;color:var(--gray-900);line-height:1.3;">{{ garage.name }}</div>
+            <span style="display:inline-flex;align-items:center;gap:.25rem;background:#fefce8;border:1px solid #fde68a;color:#a16207;font-size:.72rem;font-weight:700;padding:.2rem .6rem;border-radius:20px;flex-shrink:0;">
+              <i class="bi bi-star-fill" style="font-size:.6rem;"></i>{{ garage.rating }}
+            </span>
+          </div>
+
+          <div style="font-size:.78rem;color:var(--gray-600);">
+            <i class="bi bi-geo-alt me-1" style="color:#10b981;"></i>
+            {{ garage.city }}{% if garage.area %} · {{ garage.area }}{% endif %}
+            {% if garage.province %}<span class="ms-1" style="color:var(--gray-400);">— {{ garage.province }}</span>{% endif %}
+          </div>
+
+          {% if garage.specialties %}
+          <div style="font-size:.75rem;color:var(--gray-600);">
+            <i class="bi bi-wrench me-1"></i>{{ garage.specialties|truncatechars:50 }}
+          </div>
+          {% endif %}
+
+          <div class="mt-auto pt-1 d-flex flex-column gap-1">
+            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+              {% if garage.contact_info %}
+              <a href="tel:{{ garage.contact_info }}" style="font-size:.75rem;color:var(--primary);text-decoration:none;">
+                <i class="bi bi-telephone me-1"></i>{{ garage.contact_info }}
+              </a>
+              {% else %}
+              <span style="font-size:.75rem;color:var(--gray-400);">No phone</span>
+              {% endif %}
+            </div>
+            {% if garage.email %}
+            <div style="padding-top:.1rem;">
+              <span style="font-size:.75rem;color:#059669;display:inline-flex;align-items:center;gap:.3rem;">
+                <i class="bi bi-envelope-fill"></i>{{ garage.email }}
+              </span>
+            </div>
+            <!-- Send Quotation Request button -->
+            <div class="d-flex gap-1 mt-2">
+              <form method="post" action="{% url 'send_quotation_request' claim.pk %}" style="flex:1;">
+                {% csrf_token %}
+                <input type="hidden" name="garage_id"    value="{{ garage.pk }}">
+                <input type="hidden" name="garage_name"  value="{{ garage.name }}">
+                <input type="hidden" name="garage_email" value="{{ garage.email }}">
+                <button type="submit"
+                  style="width:100%;font-size:.72rem;font-weight:700;padding:.35rem .5rem;border-radius:8px;border:none;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;cursor:pointer;">
+                  <i class="bi bi-envelope-fill"></i> Email
+                </button>
+              </form>
+              {% if garage.contact_info %}
+              <button type="button"
+                onclick="sendWhatsApp('{{ garage.name|escapejs }}','{{ garage.contact_info|escapejs }}','{{ garage.pk }}')"
+                style="flex:1;font-size:.72rem;font-weight:700;padding:.35rem .5rem;border-radius:8px;border:none;background:linear-gradient(135deg,#25d366,#128c7e);color:#fff;cursor:pointer;">
+                <i class="bi bi-whatsapp"></i> WhatsApp
+              </button>
+              {% endif %}
+            </div>
+            {% else %}
+            {% if garage.contact_info %}
+            <div style="padding-top:.1rem;">
+              <small style="font-size:.7rem;color:#128c7e;display:block;margin-bottom:.3rem;">
+                <i class="bi bi-whatsapp me-1"></i>No email — send via WhatsApp
+              </small>
+              <button type="button"
+                onclick="sendWhatsApp('{{ garage.name|escapejs }}','{{ garage.contact_info|escapejs }}','{{ garage.pk }}')"
+                style="width:100%;font-size:.72rem;font-weight:700;padding:.35rem .5rem;border-radius:8px;border:none;background:linear-gradient(135deg,#25d366,#128c7e);color:#fff;cursor:pointer;">
+                <i class="bi bi-whatsapp me-1"></i>Send Quotation via WhatsApp
+              </button>
+            </div>
+            {% else %}
+            <span style="font-size:.7rem;color:var(--gray-400);padding-top:.1rem;"><i class="bi bi-envelope me-1"></i>No email — add via Admin Panel</span>
+            {% endif %}
+            {% endif %}
+          </div>
+
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Empty state when filters return nothing -->
+    <div id="sgEmpty" class="text-center py-4" style="display:none;">
+      <i class="bi bi-search" style="font-size:1.8rem;color:var(--gray-300);"></i>
+      <p class="text-muted small mt-2 mb-0">No garages match the selected filters.</p>
+    </div>
+
+    <!-- List more / Show Less -->
+    <div id="sgToggleWrap" class="text-center mt-4" style="display:none;">
+      <button id="sgShowMore" class="btn btn-outline-secondary btn-sm rounded-pill px-4">
+        <i class="bi bi-chevron-down me-1"></i>List more
+      </button>
+      <button id="sgShowLess" class="btn btn-outline-secondary btn-sm rounded-pill px-4 d-none">
+        <i class="bi bi-chevron-up me-1"></i>Show Less
+      </button>
+    </div>
+
+    {% else %}
+    <div class="text-center py-4">
+      <div style="width:48px;height:48px;border-radius:12px;background:#dcfce7;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;">
+        <i class="bi bi-building" style="font-size:1.3rem;color:#15803d;"></i>
+      </div>
+      <p class="fw-semibold mb-1" style="font-size:.9rem;">No registered garages yet</p>
+      <p class="text-muted small mb-0">Garages added through the Admin Panel will appear here, sorted by rating.</p>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- ⑫ Quotation Request History — live-updating -->
+<div class="section-card mt-2" id="quotation-history-card" {% if not claim.quotation_requests.exists %}style="display:none;"{% endif %}>
+  <div class="sc-header" style="background:linear-gradient(135deg,#7c3aed,#6d28d9);border-radius:14px 14px 0 0 !important;">
+    <div class="sc-icon" style="background:rgba(255,255,255,.2);color:#fff;"><i class="bi bi-send-check-fill"></i></div>
+    <span class="text-white fw-700">Quotation Requests Sent</span>
+    <span class="ms-auto d-flex align-items-center gap-2">
+      <span id="qr-count-badge" class="badge bg-light border border-light" style="font-size:.68rem;color:#7c3aed;">
+        {{ claim.quotation_requests.count }} sent
+      </span>
+      <span id="qr-live-indicator" class="badge bg-success" style="font-size:.62rem;display:none;">
+        <i class="bi bi-circle-fill me-1" style="font-size:.5rem;"></i>Live
+      </span>
+    </span>
+  </div>
+  <div class="sc-body">
+    <div class="row g-3" id="quotation-cards-grid">
+
+      {% for qr in claim.quotation_requests.all %}
+      <div class="col-12 col-md-6" id="qr-card-{{ qr.pk }}">
+        <div style="border:1px solid var(--gray-200);border-radius:12px;padding:1rem;background:#fff;height:100%;transition:border-color .3s;">
+          <!-- Header -->
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <div class="fw-bold" style="font-size:.88rem;color:var(--gray-900);">{{ qr.display_garage_name }}</div>
+            <span class="qr-status-badge {% if qr.status == 'responded' %}badge text-bg-success-subtle text-success{% elif qr.status == 'approved' %}badge text-bg-success text-white{% else %}badge text-bg-warning-subtle text-warning-emphasis{% endif %}" style="font-size:.7rem;white-space:nowrap;">
+              {% if qr.status == 'responded' %}
+              <i class="bi bi-check-circle-fill me-1"></i>Responded
+              {% elif qr.status == 'approved' %}
+              <i class="bi bi-patch-check-fill me-1"></i>Approved
+              {% else %}
+              <i class="bi bi-clock me-1"></i>Awaiting
+              {% endif %}
+            </span>
+          </div>
+          <!-- Contact + sent info -->
+          <div style="font-size:.75rem;color:var(--gray-500);">
+            <i class="bi bi-envelope me-1"></i>{{ qr.garage_email }}
+          </div>
+          <div style="font-size:.72rem;color:var(--gray-400);margin-top:.2rem;">
+            <i class="bi bi-clock-history me-1"></i>Sent {{ qr.sent_at|date:"M d, Y H:i" }}
+            by {{ qr.sent_by.get_full_name|default:qr.sent_by.username }}
+          </div>
+
+          <!-- Response details — collapsible toggle -->
+          {% if qr.status == 'responded' or qr.status == 'approved' %}
+          <div class="mt-2 pt-2 border-top">
+            <button type="button"
+              onclick="toggleCollapse(this)"
+              data-target="qr-detail-{{ qr.pk }}"
+              style="width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;padding:0;cursor:pointer;font-size:.75rem;font-weight:700;color:var(--gray-600);">
+              <span><i class="bi bi-eye me-1"></i>View Quotation Details</span>
+              <i class="bi bi-chevron-down toggle-icon" style="transition:transform .2s;"></i>
+            </button>
+          </div>
+          {% endif %}
+
+          <div class="qr-response-body {% if qr.status == 'responded' or qr.status == 'approved' %}{% else %}d-none{% endif %}"
+               id="qr-detail-{{ qr.pk }}"
+               style="{% if qr.status == 'responded' or qr.status == 'approved' %}display:none;{% endif %}margin-top:.5rem;">
+            {% if qr.responded_at %}
+            <div style="font-size:.72rem;color:#059669;margin-bottom:.5rem;">
+              <i class="bi bi-check-circle me-1"></i>Responded on {{ qr.responded_at|date:"M d, Y H:i" }}
+            </div>
+            {% endif %}
+
+            <!-- Itemised breakdown from notes (auto-parsed) -->
+            {% if qr.garage_notes and 'ITEMISED BREAKDOWN' in qr.garage_notes %}
+            <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:.5rem;">
+              <div style="background:#f8fafc;padding:.4rem .75rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;border-bottom:1px solid #e2e8f0;">
+                <i class="bi bi-list-ul me-1"></i>Itemised Breakdown
+              </div>
+              <div style="padding:.5rem .75rem;">
+                {% for line in qr.garage_notes.splitlines %}
+                  {% if line and not line|slice:":9" == 'ITEMISED' and not line|slice:":8" == 'Addition' %}
+                  <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f8fafc;">
+                    <span style="color:#374151;">{{ line }}</span>
+                  </div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <!-- Cost summary -->
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:.65rem .85rem;margin-bottom:.5rem;">
+              {% if qr.labour_cost is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9;">
+                <span class="text-muted">Labour</span>
+                <strong>K{{ qr.labour_cost|floatformat:2 }}</strong>
+              </div>
+              {% endif %}
+              {% if qr.parts_cost is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;{% if qr.total_quoted is not None %}border-bottom:1px solid #f1f5f9;{% endif %}">
+                <span class="text-muted">Parts &amp; Materials</span>
+                <strong>K{{ qr.parts_cost|floatformat:2 }}</strong>
+              </div>
+              {% endif %}
+              {% if qr.total_quoted is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.9rem;padding:.35rem 0 0;font-weight:700;">
+                <span style="color:#059669;">Total Quoted</span>
+                <span style="color:#059669;">K{{ qr.total_quoted|floatformat:2 }}</span>
+              </div>
+              {% endif %}
+              {% if qr.labour_cost is None and qr.parts_cost is None and qr.total_quoted is None %}
+              <div style="font-size:.78rem;color:#94a3b8;text-align:center;padding:.25rem 0;">
+                No cost breakdown provided
+              </div>
+              {% endif %}
+            </div>
+
+            {% if qr.estimated_days %}
+            <div style="font-size:.75rem;color:var(--gray-600);margin-bottom:.35rem;">
+              <i class="bi bi-calendar-check me-1 text-primary"></i>
+              Estimated repair time: <strong>{{ qr.estimated_days }} day{{ qr.estimated_days|pluralize }}</strong>
+            </div>
+            {% endif %}
+
+            <!-- Additional notes (non-breakdown part) -->
+            {% if qr.garage_notes %}
+              {% with extra=qr.garage_notes %}
+              {% if 'ITEMISED BREAKDOWN' in extra %}
+                {% with after=extra|cut:"ITEMISED BREAKDOWN:" %}
+                  {% if after|slice:"10:" %}
+                  <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:.6rem .8rem;font-size:.78rem;color:#78350f;margin-top:.35rem;">
+                    <div style="font-weight:700;margin-bottom:.25rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;">
+                      <i class="bi bi-chat-left-text me-1"></i>Additional Notes
+                    </div>
+                    <div style="white-space:pre-wrap;line-height:1.5;">{{ after|slice:"10:" }}</div>
+                  </div>
+                  {% endif %}
+                {% endwith %}
+              {% else %}
+              <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:.6rem .8rem;font-size:.78rem;color:#78350f;margin-top:.35rem;">
+                <div style="font-weight:700;margin-bottom:.25rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;">
+                  <i class="bi bi-chat-left-text me-1"></i>Garage Notes
+                </div>
+                <div style="white-space:pre-wrap;line-height:1.5;">{{ qr.garage_notes }}</div>
+              </div>
+              {% endif %}
+              {% endwith %}
+            {% endif %}
+          </div>
+
+          <!-- Awaiting pulse -->
+          {% if qr.status != 'responded' and qr.status != 'approved' %}
+          <div class="qr-awaiting-indicator mt-2 pt-2 border-top" style="font-size:.72rem;color:var(--gray-400);">
+            <span class="spinner-border spinner-border-sm me-1" style="width:.65rem;height:.65rem;border-width:2px;color:#f59e0b;"></span>
+            Waiting for garage to submit quotation…
+          </div>
+          {% endif %}
+
+          <!-- Approve button — only shown when responded and not yet approved -->
+          {% if qr.status == 'responded' %}
+          <div class="mt-2 pt-2 border-top">
+            <form method="post" action="{% url 'approve_quotation' qr.pk %}"
+                  onsubmit="return confirm('Approve this quotation from {{ qr.display_garage_name|escapejs }}?\n\nThis will send them an email to proceed with repairs.');">
+              {% csrf_token %}
+              <button type="submit"
+                style="width:100%;font-size:.78rem;font-weight:700;padding:.45rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;transition:opacity .15s;"
+                onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
+                <i class="bi bi-check-circle-fill"></i> Approve &amp; Notify Garage
+              </button>
+            </form>
+          </div>
+          {% endif %}
+
+          <!-- Approved badge -->
+          {% if qr.status == 'approved' %}
+          <div class="mt-2 pt-2 border-top">
+            <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:.5rem .75rem;font-size:.75rem;color:#14532d;margin-bottom:.4rem;">
+              <i class="bi bi-patch-check-fill me-1 text-success"></i>
+              <strong>Approved</strong>
+              {% if qr.approved_at %} on {{ qr.approved_at|date:"M d, Y H:i" }}{% endif %}
+              {% if qr.approved_by %} by {{ qr.approved_by.get_full_name|default:qr.approved_by.username }}{% endif %}
+            </div>
+            <form method="post" action="{% url 'resend_approval_email' qr.pk %}">
+              {% csrf_token %}
+              <button type="submit"
+                style="width:100%;font-size:.72rem;font-weight:600;padding:.3rem .6rem;border-radius:7px;border:1.5px solid #86efac;background:#fff;color:#059669;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.35rem;"
+                onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='#fff'">
+                <i class="bi bi-send me-1"></i>Resend Approval Email
+              </button>
+            </form>
+            <!-- Request Invoice button — only if no invoice yet -->
+            {% if not qr.invoice %}
+            <form method="post" action="{% url 'request_invoice' qr.pk %}" style="margin-top:.4rem;"
+                  onsubmit="return confirm('Send an invoice request to {{ qr.display_garage_name|escapejs }}?');">
+              {% csrf_token %}
+              <button type="submit"
+                style="width:100%;font-size:.72rem;font-weight:700;padding:.35rem .6rem;border-radius:7px;border:none;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.35rem;"
+                onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
+                <i class="bi bi-receipt me-1"></i>Request Invoice
+              </button>
+            </form>
+            {% else %}
+            <div style="font-size:.72rem;color:#7c3aed;margin-top:.35rem;display:flex;align-items:center;gap:.35rem;">
+              <i class="bi bi-receipt-cutoff"></i>
+              Invoice {{ qr.invoice.get_status_display }} — see Invoices section below
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+
+    </div>
+  </div>
+</div>
+
+<!-- ⑬ Invoice History — live-updating -->
+<div class="section-card mt-2" id="invoice-history-card" {% if not claim.invoices.exists %}style="display:none;"{% endif %}>
+  <div class="sc-header" style="background:linear-gradient(135deg,#0f172a,#1e293b);border-radius:14px 14px 0 0 !important;">
+    <div class="sc-icon" style="background:rgba(255,255,255,.15);color:#fff;"><i class="bi bi-receipt-cutoff"></i></div>
+    <span class="text-white fw-700">Invoices</span>
+    <span class="ms-auto d-flex align-items-center gap-2">
+      <span id="inv-count-badge" class="badge bg-light border border-light" style="font-size:.68rem;color:#0f172a;">
+        {{ claim.invoices.count }} invoice{{ claim.invoices.count|pluralize }}
+      </span>
+      <span id="inv-live-indicator" class="badge bg-success" style="font-size:.62rem;display:none;">
+        <i class="bi bi-circle-fill me-1" style="font-size:.5rem;"></i>Live
+      </span>
+    </span>
+  </div>
+  <div class="sc-body">
+    <div class="row g-3" id="invoice-cards-grid">
+
+      {% for inv in claim.invoices.all %}
+      <div class="col-12 col-md-6" id="inv-card-{{ inv.pk }}">
+        <div style="border:1px solid var(--gray-200);border-radius:12px;padding:1rem;background:#fff;height:100%;transition:border-color .3s;">
+
+          <!-- Header -->
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <div>
+              <div class="fw-bold" style="font-size:.88rem;color:var(--gray-900);">{{ inv.garage_name }}</div>
+              <div style="font-size:.7rem;color:var(--gray-400);">Ref: {{ inv.invoice_ref }}</div>
+            </div>
+            <span class="inv-status-badge badge
+              {% if inv.status == 'paid' %}text-bg-success
+              {% elif inv.status == 'submitted' %}text-bg-primary
+              {% elif inv.status == 'disputed' %}text-bg-danger
+              {% else %}text-bg-warning-subtle text-warning-emphasis{% endif %}"
+              style="font-size:.7rem;white-space:nowrap;">
+              {% if inv.status == 'paid' %}<i class="bi bi-cash-coin me-1"></i>Paid
+              {% elif inv.status == 'submitted' %}<i class="bi bi-inbox-fill me-1"></i>Submitted
+              {% elif inv.status == 'disputed' %}<i class="bi bi-exclamation-triangle-fill me-1"></i>Disputed
+              {% else %}<i class="bi bi-hourglass-split me-1"></i>Requested{% endif %}
+            </span>
+          </div>
+
+          <div style="font-size:.72rem;color:var(--gray-400);margin-bottom:.5rem;">
+            <i class="bi bi-clock-history me-1"></i>Requested {{ inv.requested_at|date:"M d, Y H:i" }}
+            by {{ inv.requested_by.get_full_name|default:inv.requested_by.username }}
+          </div>
+
+          <!-- Submitted details — collapsible toggle -->
+          {% if inv.status == 'submitted' or inv.status == 'paid' or inv.status == 'disputed' %}
+          <div class="mt-2 pt-2 border-top">
+            <button type="button"
+              onclick="toggleCollapse(this)"
+              data-target="inv-detail-{{ inv.pk }}"
+              style="width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;padding:0;cursor:pointer;font-size:.75rem;font-weight:700;color:var(--gray-600);">
+              <span><i class="bi bi-eye me-1"></i>View Invoice Details</span>
+              <i class="bi bi-chevron-down toggle-icon" style="transition:transform .2s;"></i>
+            </button>
+          </div>
+          <div class="inv-response-body" id="inv-detail-{{ inv.pk }}" style="display:none;margin-top:.5rem;">
+            {% if inv.submitted_at %}
+            <div style="font-size:.72rem;color:#2563eb;margin-bottom:.5rem;">
+              <i class="bi bi-inbox-fill me-1"></i>Submitted {{ inv.submitted_at|date:"M d, Y H:i" }}
+              {% if inv.preparer_name %} by <strong>{{ inv.preparer_name }}</strong>{% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Line items -->
+            {% if inv.line_items_notes and 'ITEMISED BREAKDOWN' in inv.line_items_notes %}
+            <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:.5rem;">
+              <div style="background:#f8fafc;padding:.4rem .75rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;border-bottom:1px solid #e2e8f0;">
+                <i class="bi bi-list-ul me-1"></i>Itemised Breakdown
+              </div>
+              <div style="padding:.5rem .75rem;">
+                {% for line in inv.line_items_notes.splitlines %}
+                  {% if line and not line|slice:":9" == 'ITEMISED' %}
+                  <div style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f8fafc;color:#374151;">{{ line }}</div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <!-- Cost summary -->
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:.65rem .85rem;margin-bottom:.5rem;">
+              {% if inv.labour_cost is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9;">
+                <span class="text-muted">Labour</span><strong>K{{ inv.labour_cost|floatformat:2 }}</strong>
+              </div>
+              {% endif %}
+              {% if inv.parts_cost is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;{% if inv.total_amount %}border-bottom:1px solid #f1f5f9;{% endif %}">
+                <span class="text-muted">Parts</span><strong>K{{ inv.parts_cost|floatformat:2 }}</strong>
+              </div>
+              {% endif %}
+              {% if inv.total_amount is not None %}
+              <div class="d-flex justify-content-between" style="font-size:.9rem;padding:.35rem 0 0;font-weight:700;">
+                <span style="color:#1d4ed8;">Total Invoice</span>
+                <span style="color:#1d4ed8;">K{{ inv.total_amount|floatformat:2 }}</span>
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- Excess breakdown -->
+            {% if inv.total_amount is not None %}
+            {% with excess_amt=inv.total_amount|floatformat:2 %}
+            <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.65rem .85rem;margin-bottom:.5rem;font-size:.82rem;">
+              <div class="fw-bold mb-1" style="color:#92400e;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">
+                <i class="bi bi-percent me-1"></i>Excess Breakdown ({{ excess_rate }}% Claimant Excess)
+              </div>
+              <div id="excess-{{ inv.pk }}"
+                   data-total="{{ inv.total_amount }}"
+                   data-rate="{{ excess_rate }}">
+                <div class="d-flex justify-content-between" style="padding:.15rem 0;border-bottom:1px solid #fde68a;">
+                  <span style="color:#92400e;">Claimant pays ({{ excess_rate }}%)</span>
+                  <strong style="color:#b45309;" class="excess-claimant-amt">—</strong>
+                </div>
+                <div class="d-flex justify-content-between" style="padding:.15rem 0;">
+                  <span style="color:#166534;">Insurer covers</span>
+                  <strong style="color:#166534;" class="excess-insurer-amt">—</strong>
+                </div>
+              </div>
+            </div>
+            {% endwith %}
+            {% endif %}
+
+            <!-- Exceeds quotation warning -->
+            {% if inv.total_amount is not None and inv.quotation.total_quoted is not None %}
+              {% if inv.total_amount > inv.quotation.total_quoted %}
+              <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:8px;padding:.6rem .85rem;margin-bottom:.5rem;font-size:.78rem;color:#b91c1c;">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <strong>Invoice exceeds approved quotation.</strong>
+                Invoice: K{{ inv.total_amount|floatformat:2 }} /
+                Quote: K{{ inv.quotation.total_quoted|floatformat:2 }} /
+                Over by: K{{ inv.total_amount|add:"-"|add:inv.quotation.total_quoted|floatformat:2 }}
+                — Verify before processing payment.
+              </div>
+              {% endif %}
+            {% endif %}
+
+            <!-- Payment info -->
+            {% if inv.status == 'paid' %}
+            <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:.6rem .85rem;margin-bottom:.5rem;font-size:.78rem;color:#14532d;">
+              <div class="fw-bold mb-1"><i class="bi bi-cash-coin me-1"></i>Payment Details</div>
+              <div>Method: <strong>{{ inv.get_payment_method_display }}</strong></div>
+              {% if inv.payment_reference %}<div>Reference: <strong>{{ inv.payment_reference }}</strong></div>{% endif %}
+              {% if inv.paid_at %}<div>Paid: {{ inv.paid_at|date:"M d, Y H:i" }} by {{ inv.paid_by.get_full_name|default:inv.paid_by.username }}</div>{% endif %}
+              {% if inv.payment_notes %}<div class="mt-1 text-muted">{{ inv.payment_notes }}</div>{% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Mark as Paid button -->
+            {% if inv.status == 'submitted' %}
+            <button type="button"
+              onclick="openMarkPaidModal({{ inv.pk }}, '{{ inv.garage_name|escapejs }}', '{{ inv.total_display|escapejs }}')"
+              style="width:100%;font-size:.78rem;font-weight:700;padding:.45rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;"
+              onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
+              <i class="bi bi-cash-coin"></i> Mark as Paid
+            </button>
+            {% endif %}
+          </div>
+          {% else %}
+          <!-- Awaiting submission -->
+          <div style="font-size:.72rem;color:var(--gray-400);margin-top:.35rem;">
+            <span class="spinner-border spinner-border-sm me-1" style="width:.65rem;height:.65rem;border-width:2px;color:#7c3aed;"></span>
+            Waiting for garage to submit invoice…
+          </div>
+          {% endif %}
+
+        </div>
+      </div>
+      {% endfor %}
+
+    </div>
+  </div>
+</div>
+
+<!-- Mark as Paid Modal -->
+<div class="modal fade" id="markPaidModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:16px;border:none;box-shadow:0 8px 32px rgba(0,0,0,.15);">
+      <div class="modal-header" style="background:linear-gradient(135deg,#059669,#047857);border-radius:16px 16px 0 0;border:none;">
+        <h5 class="modal-title text-white fw-bold">
+          <i class="bi bi-cash-coin me-2"></i>Record Payment
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="markPaidForm" method="post" action="">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <p class="text-muted mb-3" style="font-size:.85rem;" id="markPaidDesc"></p>
+
+          <div class="mb-3">
+            <label style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;" class="form-label">Payment Method</label>
+            <select name="payment_method" class="form-select" required>
+              <option value="">— Select method —</option>
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="mobile_money">Mobile Money</option>
+              <option value="cheque">Cheque</option>
+              <option value="cash">Cash</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;" class="form-label">
+              Payment Reference <span class="text-muted fw-normal">(transaction ID, cheque no., etc.)</span>
+            </label>
+            <input type="text" name="payment_reference" class="form-control" placeholder="e.g. TRX-20260901-001">
+          </div>
+
+          <div class="mb-1">
+            <label style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;" class="form-label">Notes <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea name="payment_notes" class="form-control" rows="2" placeholder="Any additional payment notes…"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn text-white fw-bold" style="background:linear-gradient(135deg,#059669,#047857);border:none;border-radius:8px;">
+            <i class="bi bi-cash-coin me-1"></i>Confirm Payment
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const PAGE_SIZE = 6;
+  const items     = Array.from(document.querySelectorAll('.sg-item'));
+  const grid      = document.getElementById('sgGrid');
+  const empty     = document.getElementById('sgEmpty');
+  const countEl   = document.getElementById('sgCount');
+  const toggleWrap= document.getElementById('sgToggleWrap');
+  const showMore  = document.getElementById('sgShowMore');
+  const showLess  = document.getElementById('sgShowLess');
+  const provSel   = document.getElementById('sgProvinceFilter');
+  const citySel   = document.getElementById('sgCityFilter');
+  const clearBtn  = document.getElementById('sgClearFilters');
+
+  if (!items.length) return;
+
+  let filtered = [];
+  let expanded = false;
+
+  function applyFilters() {
+    const prov = provSel ? provSel.value.toLowerCase() : '';
+    const city = citySel ? citySel.value.toLowerCase() : '';
+    filtered = items.filter(el => {
+      const matchP = !prov || el.dataset.province === prov;
+      const matchC = !city || el.dataset.city === city;
+      return matchP && matchC;
+    });
+    expanded = false;
+    render();
+  }
+
+  function render() {
+    items.forEach(el => el.style.display = 'none');
+    if (!filtered.length) {
+      empty.style.display = '';
+      toggleWrap.style.display = 'none';
+      countEl.textContent = 'No results';
+      return;
+    }
+    empty.style.display = 'none';
+    const visible = expanded ? filtered : filtered.slice(0, PAGE_SIZE);
+    visible.forEach(el => el.style.display = '');
+    countEl.textContent = `${filtered.length} garage${filtered.length === 1 ? '' : 's'}`;
+    if (filtered.length > PAGE_SIZE) {
+      toggleWrap.style.display = '';
+      if (expanded) {
+        showMore.classList.add('d-none');
+        showLess.classList.remove('d-none');
+      } else {
+        showMore.classList.remove('d-none');
+        showLess.classList.add('d-none');
+      }
+    } else {
+      toggleWrap.style.display = 'none';
+    }
+  }
+
+  provSel && provSel.addEventListener('change', applyFilters);
+  citySel && citySel.addEventListener('change', applyFilters);
+  clearBtn && clearBtn.addEventListener('click', () => {
+    if (provSel) provSel.value = '';
+    if (citySel) citySel.value = '';
+    applyFilters();
+  });
+  showMore && showMore.addEventListener('click', () => { expanded = true; render(); });
+  showLess && showLess.addEventListener('click', () => { expanded = false; render(); grid.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+  filtered = items.slice();
+  render();
+})();
+</script>
+
+<script>
+  function toggleReasons() {
+    const reasonsDiv = document.getElementById('recommendationReasons');
+    const btn = document.getElementById('toggleReasonsBtn');
+    if (!reasonsDiv || !btn) return;
+    if (reasonsDiv.style.display === 'none') {
+      reasonsDiv.style.display = 'block';
+      btn.innerHTML = '<i class="bi bi-chevron-up"></i> Hide Reasons';
+    } else {
+      reasonsDiv.style.display = 'none';
+      btn.innerHTML = '<i class="bi bi-chevron-down"></i> Reasons';
+    }
+  }
+</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- Global utility functions — must be defined before all other scripts -->
+<script>
+  function getCsrf() {
+    const name = 'csrftoken';
+    for (let c of document.cookie.split(';')) {
+      c = c.trim();
+      if (c.startsWith(name + '=')) return decodeURIComponent(c.slice(name.length + 1));
+    }
+    const el = document.querySelector('[name=csrfmiddlewaretoken]');
+    return el ? el.value : '';
+  }
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/"/g,'&quot;')
+      .replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  // Global claim ID — used by sendWhatsApp and any other script that needs it
+  const claimId = '{{ claim.id }}';
+
+  function openGarageDirections(e, garageLat, garageLon) {
+    e.preventDefault();
+    const dest = `${garageLat},${garageLon}`;
+    let url;
+    let originInfo = '(none — using Google Maps native location)';
+    // IMPORTANT: only use window.userLocation as the directions ORIGIN.
+    // userLocation is set ONLY by explicit user action (My Location button ->
+    // GPS or network fallback). We NEVER use the incident address coords as
+    // origin because that would show "Chamos Distribution Ltd, Lusaka 10101"
+    // as the "current location" label in Google Maps and confuse users.
+    if (window.userLocation && window.userLocation.lat && window.userLocation.lon) {
+      const origin = `${window.userLocation.lat},${window.userLocation.lon}`;
+      originInfo = origin;
+      url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=driving&dir_action=navigate`;
+    } else {
+      // No explicit user location yet. Open Google Maps directions with only
+      // destination set — Google Maps will automatically use the device's
+      // true native location (blue dot) as the origin, so the user sees
+      // THEIR ACTUAL CURRENT LOCATION, not the incident address.
+      url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=driving`;
+    }
+    console.log('Map directions origin:', originInfo, '→ dest:', dest, 'URL:', url);
+    window.open(url, '_blank');
+  }
+
+  function toggleCollapse(btn) {
+    const targetId = btn.getAttribute('data-target');
+    const target   = document.getElementById(targetId);
+    const icon     = btn.querySelector('.toggle-icon');
+    if (!target) return;
+    const isHidden = target.style.display === 'none' || target.style.display === '';
+    target.style.display = isHidden ? 'block' : 'none';
+    if (icon) icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    // Update button text
+    const textSpan = btn.querySelector('span');
+    if (textSpan) {
+      const isQr  = targetId.startsWith('qr-');
+      const label = isQr ? 'Quotation Details' : 'Invoice Details';
+      textSpan.innerHTML = isHidden
+        ? `<i class="bi bi-eye-slash me-1"></i>Hide ${label}`
+        : `<i class="bi bi-eye me-1"></i>View ${label}`;
+    }
+  }
+
+  // Compute and render excess amounts for all invoice cards on page load
+  function renderExcessBreakdowns() {
+    document.querySelectorAll('[id^="excess-"]').forEach(el => {
+      const total = parseFloat(el.dataset.total || 0);
+      const rate  = parseFloat(el.dataset.rate  || 10);
+      if (!total) return;
+      const claimant = (total * rate / 100).toFixed(2);
+      const insurer  = (total - parseFloat(claimant)).toFixed(2);
+      const fmtK = n => 'K' + parseFloat(n).toLocaleString('en-ZM', {minimumFractionDigits:2, maximumFractionDigits:2});
+      const ca = el.querySelector('.excess-claimant-amt');
+      const ia = el.querySelector('.excess-insurer-amt');
+      if (ca) ca.textContent = fmtK(claimant);
+      if (ia) ia.textContent = fmtK(insurer);
+    });
+  }
+  document.addEventListener('DOMContentLoaded', renderExcessBreakdowns);
+
+  function openMarkPaidModal(invoicePk, garageName, totalDisplay) {
+    const form = document.getElementById('markPaidForm');
+    form.action = `/claims/invoice/${invoicePk}/mark-paid/`;
+    document.getElementById('markPaidDesc').textContent =
+      `Record payment to ${garageName}. Amount: ${totalDisplay}`;
+    // Reset form fields
+    form.querySelector('[name=payment_method]').value = '';
+    form.querySelector('[name=payment_reference]').value = '';
+    form.querySelector('[name=payment_notes]').value = '';
+    new bootstrap.Modal(document.getElementById('markPaidModal')).show();
+  }
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-fill damaged parts from detection results
+    window.autoFillDamagedParts = function(claimPk, partsList) {
+        if (!confirm('Add these ' + partsList.length + ' detected damaged parts to the claim?')) {
+            return;
+        }
+
+        // Deduplicate parts (in case multiple images detect the same part)
+        const uniqueParts = [...new Set(partsList)];
+
+        // Create a temporary form to submit to update_damaged_parts
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '{% url "update_damaged_parts" claim.pk %}';
+
+        // Add CSRF token
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = '{{ csrf_token }}';
+        form.appendChild(csrfInput);
+
+        // Add damaged parts
+        const partsInput = document.createElement('input');
+        partsInput.type = 'hidden';
+        partsInput.name = 'damaged_parts';
+        partsInput.value = JSON.stringify(uniqueParts);
+        form.appendChild(partsInput);
+
+        document.body.appendChild(form);
+        form.submit();
+    };
+});
+</script>
+
+
+<script>
+  async function sendWhatsApp(garageName, garagePhone, garageId) {
+    // Create the quotation record server-side and get back the response URL
+    const btn = event.currentTarget;
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generating…';
+
+    try {
+      const fd = new FormData();
+      fd.append('csrfmiddlewaretoken', getCsrf());
+      fd.append('garage_name',  garageName  || '');
+      fd.append('garage_phone', garagePhone || '');
+      if (garageId) fd.append('garage_id', garageId);
+
+      const res  = await fetch(`/claims/${claimId}/generate-quotation-link/`, { method:'POST', body:fd });
+      const text = await res.text();
+      console.log('generate-quotation-link status:', res.status);
+      console.log('generate-quotation-link response:', text);
+
+      if (!res.ok) {
+        alert(`Server error ${res.status}:\n${text.substring(0, 300)}`);
+        return;
+      }
+
+      let data;
+      try { data = JSON.parse(text); } catch(e) {
+        alert('Invalid JSON response:\n' + text.substring(0, 300));
+        return;
+      }
+
+      if (data.whatsapp_url) {
+        window.open(data.whatsapp_url, '_blank');
+      } else if (data.response_url) {
+        prompt('No phone number found. Copy this link and share it manually:', data.response_url);
+      } else {
+        alert('Error: ' + (data.error || 'unknown'));
+      }
+    } catch(e) {
+      console.error('sendWhatsApp error:', e);
+      alert('Failed to generate quotation link.\n\nError: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  }
+
+  // ── Live quotation polling ────────────────────────────────────────────────
+  (function() {
+    const POLL_INTERVAL = 15000; // 15 seconds
+    const apiUrl  = `/claims/${claimId}/quotation-status/`;
+    const card    = document.getElementById('quotation-history-card');
+    const grid    = document.getElementById('quotation-cards-grid');
+    const badge   = document.getElementById('qr-count-badge');
+    const liveInd = document.getElementById('qr-live-indicator');
+
+    if (!card) return; // no quotations yet — nothing to poll
+
+    // Show live indicator
+    liveInd.style.display = '';
+
+    function fmt(v) {
+      if (!v) return '—';
+      return 'K' + parseFloat(v).toLocaleString('en-ZM', {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+
+    function updateCard(qr) {
+      const cardEl = document.getElementById(`qr-card-${qr.id}`);
+      if (!cardEl) return; // new quotation added while page was open — reload handled separately
+
+      const statusBadge   = cardEl.querySelector('.qr-status-badge');
+      const responseBody  = cardEl.querySelector('.qr-response-body');
+      const awaitingEl    = cardEl.querySelector('.qr-awaiting-indicator');
+      const cardInner     = cardEl.querySelector('div[style*="border-radius:12px"]');
+
+      if (qr.status === 'responded' && responseBody && responseBody.classList.contains('d-none')) {
+        // New response came in — update the card dynamically
+        statusBadge.className = 'qr-status-badge badge text-bg-success-subtle text-success';
+        statusBadge.style.fontSize = '.7rem';
+        statusBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Responded';
+
+        if (awaitingEl) awaitingEl.remove();
+
+        // Add toggle button before the response body if not already there
+        if (!cardEl.querySelector('[data-target="qr-detail-' + qr.id + '"]')) {
+          const toggleDiv = document.createElement('div');
+          toggleDiv.className = 'mt-2 pt-2 border-top';
+          toggleDiv.innerHTML = `<button type="button"
+            onclick="toggleCollapse(this)"
+            data-target="qr-detail-${qr.id}"
+            style="width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;padding:0;cursor:pointer;font-size:.75rem;font-weight:700;color:var(--gray-600);">
+            <span><i class="bi bi-eye me-1"></i>View Quotation Details</span>
+            <i class="bi bi-chevron-down toggle-icon" style="transition:transform .2s;"></i>
+          </button>`;
+          cardInner.insertBefore(toggleDiv, responseBody);
+        }
+        responseBody.id = `qr-detail-${qr.id}`;
+        responseBody.style.display = 'none';
+
+        // Build response HTML
+        let html = '';
+        if (qr.responded_at) {
+          html += `<div style="font-size:.72rem;color:#059669;margin-bottom:.5rem;">
+            <i class="bi bi-check-circle me-1"></i>Responded on ${qr.responded_at}
+          </div>`;
+        }
+        html += `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:.65rem .85rem;margin-bottom:.5rem;">`;
+        if (qr.labour_cost) html += `<div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9;"><span class="text-muted">Labour</span><strong>${fmt(qr.labour_cost)}</strong></div>`;
+        if (qr.parts_cost)  html += `<div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9;"><span class="text-muted">Parts</span><strong>${fmt(qr.parts_cost)}</strong></div>`;
+        if (qr.total_quoted) html += `<div class="d-flex justify-content-between" style="font-size:.88rem;padding:.3rem 0 0;font-weight:700;"><span style="color:#059669;">Total Quoted</span><span style="color:#059669;">${fmt(qr.total_quoted)}</span></div>`;
+        html += `</div>`;
+        if (qr.estimated_days) html += `<div style="font-size:.75rem;color:var(--gray-600);margin-bottom:.35rem;"><i class="bi bi-calendar-check me-1 text-primary"></i>Estimated repair time: <strong>${qr.estimated_days} day${qr.estimated_days !== 1 ? 's' : ''}</strong></div>`;
+        if (qr.garage_notes) {
+          const notes = qr.garage_notes;
+          if (notes.includes('ITEMISED BREAKDOWN')) {
+            // Render itemised lines as a table
+            const lines = notes.split('\n').filter(l => l.trim() && !l.startsWith('ITEMISED') && !l.startsWith('Addition'));
+            let rows = lines.map(l => `<div style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f8fafc;color:#374151;">${escHtml(l)}</div>`).join('');
+            html += `<div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:.5rem;">
+              <div style="background:#f8fafc;padding:.4rem .75rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;border-bottom:1px solid #e2e8f0;"><i class="bi bi-list-ul me-1"></i>Itemised Breakdown</div>
+              <div style="padding:.5rem .75rem;">${rows}</div>
+            </div>`;
+            // Show any additional notes after the breakdown
+            const afterIdx = notes.indexOf('\n\n');
+            const extra = afterIdx > -1 ? notes.slice(afterIdx).trim() : '';
+            if (extra) html += `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:.6rem .8rem;font-size:.78rem;color:#78350f;margin-top:.35rem;"><div style="font-weight:700;margin-bottom:.25rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;"><i class="bi bi-chat-left-text me-1"></i>Additional Notes</div><div style="white-space:pre-wrap;line-height:1.5;">${escHtml(extra)}</div></div>`;
+          } else {
+            html += `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:.6rem .8rem;font-size:.78rem;color:#78350f;margin-top:.35rem;"><div style="font-weight:700;margin-bottom:.25rem;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;"><i class="bi bi-chat-left-text me-1"></i>Garage Notes</div><div style="white-space:pre-wrap;line-height:1.5;">${escHtml(notes)}</div></div>`;
+          }
+        }
+
+        responseBody.innerHTML = html;
+        // Keep hidden — reviewer uses toggle to expand
+        responseBody.classList.remove('d-none');
+        responseBody.style.display = 'none';
+
+        // Flash the card green to draw attention
+        if (cardInner) {
+          cardInner.style.borderColor = '#86efac';
+          cardInner.style.boxShadow   = '0 0 0 3px rgba(134,239,172,.3)';
+          setTimeout(() => {
+            cardInner.style.borderColor = 'var(--gray-200)';
+            cardInner.style.boxShadow   = 'none';
+          }, 4000);
+        }
+      }
+    }
+
+    async function poll() {
+      try {
+        const res  = await fetch(apiUrl);
+        const data = await res.json();
+        if (badge) badge.textContent = `${data.count} sent`;
+        if (card && data.count > 0) card.style.display = '';
+        data.quotations.forEach(updateCard);
+      } catch(e) {
+        // silent fail — just try again next interval
+      }
+    }
+
+    // Start polling
+    setInterval(poll, POLL_INTERVAL);
+    poll(); // hydrate existing quotations immediately on page load
+  })();
+
+  // ── Live invoice polling ──────────────────────────────────────────────────
+  (function() {
+    const POLL_INTERVAL = 15000;
+    const apiUrl  = `/claims/${claimId}/invoice-status/`;
+    const card    = document.getElementById('invoice-history-card');
+    const grid    = document.getElementById('invoice-cards-grid');
+    const badge   = document.getElementById('inv-count-badge');
+    const liveInd = document.getElementById('inv-live-indicator');
+
+    if (!card) return;
+    liveInd.style.display = '';
+
+    function fmt(v) {
+      if (!v || isNaN(v)) return '—';
+      return 'K' + parseFloat(v).toLocaleString('en-ZM', {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+
+    function buildResponseHtml(inv) {
+      let html = '';
+
+      if (inv.submitted_at) {
+        html += `<div style="font-size:.72rem;color:#2563eb;margin-bottom:.5rem;">
+          <i class="bi bi-inbox-fill me-1"></i>Submitted ${inv.submitted_at}
+          ${inv.preparer_name ? ` by <strong>${escHtml(inv.preparer_name)}</strong>` : ''}
+        </div>`;
+      }
+
+      // Itemised breakdown
+      if (inv.line_items_notes && inv.line_items_notes.includes('ITEMISED BREAKDOWN')) {
+        const lines = inv.line_items_notes.split('\n')
+          .filter(l => l.trim() && !l.startsWith('ITEMISED'));
+        let rows = lines.map(l =>
+          `<div style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f8fafc;color:#374151;">${escHtml(l)}</div>`
+        ).join('');
+        html += `<div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:.5rem;">
+          <div style="background:#f8fafc;padding:.4rem .75rem;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;border-bottom:1px solid #e2e8f0;">
+            <i class="bi bi-list-ul me-1"></i>Itemised Breakdown</div>
+          <div style="padding:.5rem .75rem;">${rows}</div>
+        </div>`;
+      }
+
+      // Cost summary
+      html += `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:.65rem .85rem;margin-bottom:.5rem;">`;
+      if (inv.labour_cost) html += `<div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9;"><span class="text-muted">Labour</span><strong>K${parseFloat(inv.labour_cost).toFixed(2)}</strong></div>`;
+      if (inv.parts_cost)  html += `<div class="d-flex justify-content-between" style="font-size:.8rem;padding:.2rem 0;${inv.total_amount ? 'border-bottom:1px solid #f1f5f9;' : ''}"><span class="text-muted">Parts</span><strong>K${parseFloat(inv.parts_cost).toFixed(2)}</strong></div>`;
+      if (inv.total_amount) html += `<div class="d-flex justify-content-between" style="font-size:.9rem;padding:.35rem 0 0;font-weight:700;"><span style="color:#1d4ed8;">Total Invoice</span><span style="color:#1d4ed8;">K${parseFloat(inv.total_amount).toFixed(2)}</span></div>`;
+      if (!inv.labour_cost && !inv.parts_cost && !inv.total_amount) html += `<div style="font-size:.78rem;color:#94a3b8;text-align:center;padding:.25rem 0;">No cost breakdown provided</div>`;
+      html += `</div>`;
+
+      // Exceeds quotation warning
+      if (inv.total_amount && inv.quotation_total && parseFloat(inv.total_amount) > parseFloat(inv.quotation_total)) {
+        const over = (parseFloat(inv.total_amount) - parseFloat(inv.quotation_total)).toFixed(2);
+        html += `<div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:8px;padding:.6rem .85rem;margin-bottom:.5rem;font-size:.78rem;color:#b91c1c;">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Invoice exceeds approved quotation.</strong>
+          Invoice: K${parseFloat(inv.total_amount).toFixed(2)} /
+          Quote: K${parseFloat(inv.quotation_total).toFixed(2)} /
+          Over by: K${over} — Verify before processing payment.
+        </div>`;
+      }
+
+      // Payment info
+      if (inv.status === 'paid') {
+        html += `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:.6rem .85rem;margin-bottom:.5rem;font-size:.78rem;color:#14532d;">
+          <div class="fw-bold mb-1"><i class="bi bi-cash-coin me-1"></i>Payment Details</div>
+          ${inv.payment_method  ? `<div>Method: <strong>${escHtml(inv.payment_method)}</strong></div>` : ''}
+          ${inv.payment_reference ? `<div>Reference: <strong>${escHtml(inv.payment_reference)}</strong></div>` : ''}
+          ${inv.paid_at ? `<div>Paid: ${inv.paid_at}${inv.paid_by ? ' by ' + escHtml(inv.paid_by) : ''}</div>` : ''}
+        </div>`;
+      }
+
+      // Mark as Paid button
+      if (inv.status === 'submitted') {
+        html += `<button type="button"
+          onclick="openMarkPaidModal(${inv.id},'${escHtml(inv.garage_name)}','${escHtml(inv.total_display)}')"
+          style="width:100%;font-size:.78rem;font-weight:700;padding:.45rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;">
+          <i class="bi bi-cash-coin"></i> Mark as Paid
+        </button>`;
+      }
+
+      return html;
+    }
+
+    function updateInvCard(inv) {
+      const cardEl = document.getElementById(`inv-card-${inv.id}`);
+      if (!cardEl) return;
+
+      const statusBadge = cardEl.querySelector('.inv-status-badge');
+      let bodyEl        = cardEl.querySelector('.inv-response-body');
+      const awaitingEl  = cardEl.querySelector('.spinner-border')?.closest('div[style*="color:var(--gray-400)"]');
+      const cardInner   = cardEl.querySelector('div[style*="border-radius:12px"]');
+
+      // Update status badge
+      if (statusBadge) {
+        const badgeMap = {
+          'paid':      ['text-bg-success', '<i class="bi bi-cash-coin me-1"></i>Paid'],
+          'submitted': ['text-bg-primary',  '<i class="bi bi-inbox-fill me-1"></i>Submitted'],
+          'disputed':  ['text-bg-danger',   '<i class="bi bi-exclamation-triangle-fill me-1"></i>Disputed'],
+          'requested': ['text-bg-warning-subtle text-warning-emphasis', '<i class="bi bi-hourglass-split me-1"></i>Requested'],
+        };
+        const [cls, label] = badgeMap[inv.status] || ['text-bg-secondary', inv.status];
+        statusBadge.className = `inv-status-badge badge ${cls}`;
+        statusBadge.style.cssText = 'font-size:.7rem;white-space:nowrap;';
+        statusBadge.innerHTML = label;
+      }
+
+      // Build/update response body for submitted, paid, disputed
+      if (['submitted','paid','disputed'].includes(inv.status)) {
+        if (!bodyEl) {
+          // Create response body — card transitioned from requested
+          if (awaitingEl) awaitingEl.remove();
+          bodyEl = document.createElement('div');
+          bodyEl.className = 'inv-response-body mt-2 pt-2 border-top';
+          cardEl.querySelector('div[style*="border-radius:12px"]').appendChild(bodyEl);
+
+          // Flash card
+          if (cardInner) {
+            cardInner.style.borderColor = '#93c5fd';
+            cardInner.style.boxShadow   = '0 0 0 3px rgba(147,197,253,.3)';
+            setTimeout(() => {
+              cardInner.style.borderColor = 'var(--gray-200)';
+              cardInner.style.boxShadow   = 'none';
+            }, 4000);
+          }
+        }
+        bodyEl.innerHTML = buildResponseHtml(inv);
+      }
+    }
+
+    async function poll() {
+      try {
+        const res  = await fetch(apiUrl);
+        const data = await res.json();
+        if (badge) badge.textContent = `${data.count} invoice${data.count !== 1 ? 's' : ''}`;
+        if (card && data.count > 0) card.style.display = '';
+        data.invoices.forEach(updateInvCard);
+      } catch(e) { /* silent */ }
+    }
+
+    setInterval(poll, POLL_INTERVAL);
+    poll(); // hydrate existing invoices immediately on page load
+  })();
+</script>
+{% endblock %}

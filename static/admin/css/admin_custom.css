@@ -1,0 +1,178 @@
+/* Custom Jazzmin/Django admin overrides */
+:root {
+    --admin-primary: #0d6efd;
+    --admin-secondary: #0f172a;
+    --admin-bg: #f8fbff;
+    --admin-card: rgba(255, 255, 255, 0.98);
+    --admin-border: rgba(15, 23, 42, 0.08);
+}
+
+body {
+    background: linear-gradient(180deg, #eef4ff 0%, #f8fbff 100%);
+    color: #111827;
+}
+
+#header {
+    background: linear-gradient(135deg, #0c63ff 0%, #2563eb 100%);
+    border-bottom: none;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+}
+
+#header h1,
+#header h1 a {
+    color: #ffffff !important;
+}
+
+#branding {
+    padding: 1.5rem 1rem;
+}
+
+#branding h1 {
+    font-size: 1.75rem;
+    letter-spacing: 0.02em;
+}
+
+#branding h1 a {
+    color: #fff;
+}
+
+#user-tools,
+#site-name,
+#breadcrumbs,
+#content-main .module caption {
+    color: #f8fafc !important;
+}
+
+#user-tools a,
+#user-tools strong,
+#footer a {
+    color: rgba(255,255,255,0.88) !important;
+}
+
+#content-main,
+.module,
+.fieldset,
+#toolbar,
+.related-widget-wrapper select,
+#changelist-search,
+.inline-related,
+.inline-group,
+.deletelink,
+.form-row,
+.inline-related,
+.inline-group {
+    background: var(--admin-card) !important;
+    border: 1px solid var(--admin-border) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 35px rgba(15, 23, 42, 0.08) !important;
+}
+
+#content-main .module caption {
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+#toolbar {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+#content-main .module table,
+#changelist-form .module table {
+    background: transparent !important;
+}
+
+table#result_list {
+    border-collapse: separate;
+    border-spacing: 0 0.5rem;
+}
+
+table#result_list thead th {
+    background: rgba(13, 110, 253, 0.95) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 14px !important;
+    padding: 1rem 0.85rem !important;
+}
+
+table#result_list tbody tr {
+    background: var(--admin-card);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+table#result_list tbody tr:hover {
+    transform: translateY(-2px);
+    background: #eef4ff;
+}
+
+table#result_list tbody td {
+    padding: 1rem 0.85rem !important;
+    vertical-align: middle !important;
+}
+
+#content h1,
+#content h2,
+#content h3 {
+    color: #0f172a !important;
+}
+
+input, select, textarea, .select-filter, .widget-tiny, .group, .module,
+.related-widget-wrapper select {
+    border-radius: 14px !important;
+    border-color: rgba(15, 23, 42, 0.15) !important;
+    box-shadow: none !important;
+}
+
+button, input[type=submit], .button, .submit-row input {
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #0d6efd 0%, #3b82f6 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    padding: 0.8rem 1.4rem !important;
+}
+
+button:hover, input[type=submit]:hover, .button:hover {
+    opacity: 0.95 !important;
+}
+
+.nav-sidebar,
+#content-main .inline-related,
+.group {
+    border-radius: 18px !important;
+}
+
+fieldset.module, .module caption {
+    box-shadow: none !important;
+}
+
+#content-main .module caption {
+    text-transform: uppercase !important;
+    letter-spacing: 0.08em !important;
+}
+
+.form-row label {
+    font-weight: 600 !important;
+}
+
+#footer {
+    color: #64748b !important;
+}
+
+#footer a {
+    color: #0d6efd !important;
+}
+
+@media (max-width: 992px) {
+    #branding h1 {
+        font-size: 1.35rem;
+    }
+    #user-tools,
+    #site-name,
+    #breadcrumbs {
+        color: #ffffff !important;
+    }
+}

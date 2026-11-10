@@ -1,0 +1,145 @@
+{% extends 'base_internal.html' %}
+{% block title %}Dashboard — FraudGuard{% endblock %}
+
+{% block content %}
+
+<!-- Page header -->
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Overview</p>
+    <h1>Welcome back, {{ request.user.first_name|default:request.user.username }} 👋</h1>
+    <p class="text-muted mb-0">Here's what's happening with your claims today.</p>
+  </div>
+  <a href="{% url 'internal_claim_list' %}" class="btn btn-primary-custom d-flex align-items-center gap-2">
+    <i class="bi bi-file-earmark-text"></i> View All Claims
+  </a>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card-gradient" style="background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);">
+      <div class="scard-icon"><i class="bi bi-files"></i></div>
+      <div class="scard-label">Total Claims</div>
+      <div class="scard-value">{{ total_claims }}</div>
+      <div class="scard-sub">All submissions received</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card-gradient" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);">
+      <div class="scard-icon"><i class="bi bi-hourglass-split"></i></div>
+      <div class="scard-label">Pending Review</div>
+      <div class="scard-value">{{ pending_count }}</div>
+      <div class="scard-sub">Awaiting employee action</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card-gradient" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);">
+      <div class="scard-icon"><i class="bi bi-check-circle"></i></div>
+      <div class="scard-label">Approved</div>
+      <div class="scard-value">{{ approved_count }}</div>
+      <div class="scard-sub">Claims accepted</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card-gradient" style="background:linear-gradient(135deg,#ef4444 0%,#dc2626 100%);">
+      <div class="scard-icon"><i class="bi bi-x-circle"></i></div>
+      <div class="scard-label">Rejected</div>
+      <div class="scard-value">{{ rejected_count }}</div>
+      <div class="scard-sub">Claims denied</div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick actions + Info -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card-modern">
+      <div class="card-body">
+        <h5 class="fw-bold mb-4"><i class="bi bi-lightning-charge-fill text-primary me-2"></i>Quick Actions</h5>
+        <div class="d-flex flex-column gap-2">
+          <a href="{% url 'internal_claim_list' %}" class="action-btn">
+            <div class="action-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="bi bi-file-earmark-text-fill"></i></div>
+            <div class="action-text">
+              <strong>Review All Claims</strong>
+              <small>Browse and manage submitted claims</small>
+            </div>
+            <i class="bi bi-chevron-right ms-auto text-muted small"></i>
+          </a>
+          {% if request.user.is_superuser %}
+        <a href="{% url 'internal_admin_home' %}" class="action-btn">
+            <div class="action-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="bi bi-shield-lock-fill"></i></div>
+            <div class="action-text">
+                <strong>Admin Control Center</strong>
+                <small>Manage users, garages and system settings</small>
+            </div>
+            <i class="bi bi-chevron-right ms-auto text-muted small"></i>
+        </a>
+        {% endif %}
+          <a href="{% url 'internal_settings' %}" class="action-btn">
+            <div class="action-icon" style="background:#f0fdf4;color:#15803d;"><i class="bi bi-gear-fill"></i></div>
+            <div class="action-text">
+              <strong>Employee Settings</strong>
+              <small>Update your account preferences</small>
+            </div>
+            <i class="bi bi-chevron-right ms-auto text-muted small"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-modern h-100">
+      <div class="card-body">
+        <h5 class="fw-bold mb-4"><i class="bi bi-info-circle-fill text-primary me-2"></i>Portal Notes</h5>
+        <div class="d-flex flex-column gap-3">
+          <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+            <div style="width:34px;height:34px;border-radius:9px;background:#dbeafe;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="bi bi-people-fill text-primary" style="font-size:.9rem;"></i>
+            </div>
+            <div>
+              <div class="fw-semibold" style="font-size:.85rem;">Access control</div>
+              <div class="text-muted" style="font-size:.78rem;">Only registered employees can access this portal.</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+            <div style="width:34px;height:34px;border-radius:9px;background:#fef9c3;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="bi bi-clock-history" style="color:#a16207;font-size:.9rem;"></i>
+            </div>
+            <div>
+              <div class="fw-semibold" style="font-size:.85rem;">Security reminder</div>
+              <div class="text-muted" style="font-size:.78rem;">Keep your credentials private and log out when done.</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+            <div style="width:34px;height:34px;border-radius:9px;background:#dcfce7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="bi bi-shield-check" style="color:#15803d;font-size:.9rem;"></i>
+            </div>
+            <div>
+              <div class="fw-semibold" style="font-size:.85rem;">Fraud detection</div>
+              <div class="text-muted" style="font-size:.78rem;">Review claims promptly to reduce fraud risk.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  setInterval(() => {
+    fetch(window.location.href)
+      .then(r => r.text())
+      .then(html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const newVals = doc.querySelectorAll('.scard-value');
+        const oldVals = document.querySelectorAll('.scard-value');
+        newVals.forEach((n, i) => { if (oldVals[i] && oldVals[i].textContent !== n.textContent) oldVals[i].textContent = n.textContent; });
+      }).catch(() => {});
+  }, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,167 @@
+/* Custom CSS to make Unfold Admin look like Employee Portal */
+
+/* Body Background — light mode */
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) !important;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+}
+
+/* Body Background — dark mode */
+.dark body,
+html.dark body {
+    background: linear-gradient(135deg, #111827 0%, #1e293b 100%) !important;
+}
+
+/* Remove default gray background from Unfold */
+.bg-gray-50 {
+    background: transparent !important;
+}
+
+/* Unfold Sidebar styling — light */
+aside#sidebar {
+    background: rgba(255, 255, 255, 0.95) !important;
+    box-shadow: 4px 0 15px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Unfold Sidebar styling — dark */
+.dark aside#sidebar {
+    background: rgba(17, 24, 39, 0.95) !important;
+    box-shadow: 4px 0 15px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Buttons with gradients */
+.bg-primary-600 {
+    background: linear-gradient(90deg, #0d6efd 0%, #0b5ed7 100%) !important;
+    border: none !important;
+    transition: all 0.3s ease !important;
+}
+
+.bg-primary-600:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.4) !important;
+}
+
+/* Table styling to match employee portal */
+table {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+thead.bg-gray-50 {
+    background: linear-gradient(90deg, #0d6efd 0%, #0b5ed7 100%) !important;
+}
+
+thead.bg-gray-50 th {
+    color: white !important;
+}
+
+/* Cards (Form sections, etc) */
+.shadow-sm, .rounded-md {
+    border-radius: 10px !important;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05) !important;
+    border: none !important;
+}
+
+/* Admin dashboard header */
+.admin-home-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem 1rem 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.admin-home-title h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    color: #1f2937;
+}
+
+.dark .admin-home-title h1 {
+    color: #e5e7eb;
+}
+
+.admin-user-badge {
+    padding: 0.75rem 1rem;
+    border-radius: 9999px;
+    background: rgba(13, 110, 253, 0.1);
+    color: #0d6efd;
+    font-weight: 600;
+    border: 1px solid rgba(13, 110, 253, 0.18);
+}
+
+/* Admin header styling */
+#header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 0.75rem 1.5rem !important;
+}
+
+#branding {
+    flex-grow: 1;
+}
+
+/* Hide site logo if present */
+.brand-image, 
+#branding img,
+[class*="logo"] {
+    display: none !important;
+}
+
+/* User credentials at top right */
+#user-tools-custom {
+    display: flex !important;
+    align-items: center !important;
+    gap: 1.5rem !important;
+    margin-left: auto !important;
+}
+
+.user-credentials-badge {
+    padding: 0.75rem 1rem;
+    border-radius: 9999px;
+    background: rgba(13, 110, 253, 0.1);
+    color: #0d6efd;
+    font-weight: 600;
+    border: 1px solid rgba(13, 110, 253, 0.18);
+    white-space: nowrap;
+}
+
+.credentials-label {
+    margin-right: 0.5rem;
+    opacity: 0.85;
+}
+
+#user-tools-custom a,
+#user-tools-custom button {
+    color: #0d6efd;
+    font-size: 0.875rem;
+    text-decoration: none;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+#user-tools-custom a:hover {
+    text-decoration: underline;
+}
+
+#user-tools-custom button {
+    font-weight: 600;
+}
+
+#user-tools-custom button:hover {
+    text-decoration: underline;
+}
+
+#logout-form {
+    display: inline;
+    margin: 0;
+}
+
+/* Dark mode icon circle background adjustments */
+.dark .action-icon-bg-add { background: rgba(22, 163, 74, 0.15) !important; }
+.dark .action-icon-bg-change { background: rgba(13, 110, 253, 0.15) !important; }
+.dark .action-icon-bg-delete { background: rgba(220, 38, 38, 0.15) !important; }

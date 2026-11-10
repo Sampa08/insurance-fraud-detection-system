@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice — {{ invoice.claim.claim_number }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    * { box-sizing:border-box; }
+    body { background:#e8ecf0; font-family:'Inter','Segoe UI',sans-serif; font-size:14px; color:#1a1a2e; padding:24px 12px 48px; }
+    .doc { max-width:760px; margin:0 auto; background:#fff; border-radius:4px; box-shadow:0 2px 16px rgba(0,0,0,.12); overflow:hidden; }
+    .letterhead { background:#0f172a; padding:28px 36px 24px; display:flex; align-items:flex-start; justify-content:space-between; gap:24px; }
+    .lh-logo { display:flex; align-items:center; gap:12px; }
+    .lh-logo .icon-box { width:44px;height:44px;background:#1d4ed8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.2rem;flex-shrink:0; }
+    .lh-logo .company-name { color:#fff;font-size:1.1rem;font-weight:700;line-height:1.2; }
+    .lh-logo .company-sub  { color:#94a3b8;font-size:.72rem;margin-top:2px; }
+    .lh-right { text-align:right; }
+    .lh-right .doc-title { color:#fff;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1; }
+    .lh-right .doc-meta  { color:#64748b;font-size:.75rem;margin-top:6px;line-height:1.6; }
+    .lh-right .doc-meta strong { color:#94a3b8; }
+    .status-bar { background:#1e3a5f;padding:10px 36px;display:flex;align-items:center;gap:24px;flex-wrap:wrap; }
+    .si { display:flex;align-items:center;gap:6px;color:#93c5fd;font-size:.75rem; }
+    .si span { color:#fff;font-weight:600; }
+    .doc-body { padding:32px 36px; }
+    .section-title { font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#64748b;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:14px; }
+    .info-grid { display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:28px; }
+    .ib .label { font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin-bottom:8px; }
+    .ib .value { font-size:.88rem;font-weight:600;color:#0f172a;line-height:1.5; }
+    .ib .sub   { font-size:.78rem;color:#64748b;margin-top:2px; }
+    .approved-chip { background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:.3rem .7rem;font-size:.75rem;font-weight:700;color:#14532d;display:inline-flex;align-items:center;gap:.35rem; }
+    .img-row { display:flex;gap:8px;flex-wrap:wrap;margin-top:10px; }
+    .img-thumb { width:120px;height:90px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:zoom-in; }
+    .img-thumb.damage { border:2px solid #fca5a5; }
+    .part-chip { background:#fef9c3;border:1px solid #fde047;color:#713f12;font-size:.75rem;font-weight:600;padding:.3rem .75rem;border-radius:20px;margin:2px;display:inline-block; }
+    /* Table */
+    .items-table { width:100%;border-collapse:collapse;font-size:.86rem; }
+    .items-table thead tr { background:#f8fafc;border-bottom:2px solid #e2e8f0; }
+    .items-table thead th { padding:10px 14px;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#64748b;text-align:left; }
+    .items-table thead th.right { text-align:right; }
+    .items-table tbody tr { border-bottom:1px solid #f1f5f9; }
+    .items-table tbody td { padding:12px 14px;vertical-align:middle; }
+    .items-table tbody td.right { text-align:right; }
+    .item-desc-input { width:100%;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;font-size:.86rem;color:#0f172a;background:#f8fafc;font-family:inherit; }
+    .item-desc-input:focus { outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1);background:#fff; }
+    .item-type-select { width:100%;border:1px solid #e2e8f0;border-radius:6px;padding:7px 8px;font-size:.82rem;color:#0f172a;background:#f8fafc;font-family:inherit;cursor:pointer; }
+    .amount-input { text-align:right;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:.86rem;font-weight:600;color:#0f172a;width:130px;background:#f8fafc; }
+    .amount-input:focus { outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1);background:#fff; }
+    .remove-btn { background:none;border:none;color:#cbd5e1;cursor:pointer;padding:4px 6px;border-radius:4px;font-size:.85rem; }
+    .remove-btn:hover { color:#ef4444;background:#fef2f2; }
+    /* Totals */
+    .totals-wrap { display:flex;justify-content:flex-end;margin-bottom:28px; }
+    .totals-table { width:300px;border-collapse:collapse;font-size:.86rem; }
+    .totals-table td { padding:7px 14px;border-top:1px solid #f1f5f9; }
+    .totals-table td:first-child { color:#64748b; }
+    .totals-table td:last-child { text-align:right;font-weight:600;color:#0f172a; }
+    .totals-table .total-row td { background:#0f172a;color:#fff!important;font-weight:700;font-size:.95rem;border-top:none;padding:12px 14px; }
+    /* Misc */
+    .notes-textarea { width:100%;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;font-size:.86rem;color:#0f172a;resize:vertical;min-height:80px;font-family:inherit;background:#f8fafc; }
+    .notes-textarea:focus { outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1);background:#fff; }
+    .days-input { text-align:center;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:.86rem;font-weight:600;color:#0f172a;width:80px;background:#f8fafc; }
+    .terms-box { background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;font-size:.75rem;color:#64748b;line-height:1.6; }
+    .terms-box ol { margin:6px 0 0 16px;padding:0; }
+    .terms-box li { margin-bottom:4px; }
+    .submit-btn { display:block;width:100%;background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:14px 24px;font-size:1rem;font-weight:700;cursor:pointer;transition:background .15s; }
+    .submit-btn:hover { background:#1e40af; }
+    .doc-divider { border:none;border-top:1px solid #e2e8f0;margin:28px 0; }
+    .doc-footer { background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 36px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px; }
+    .doc-footer div { font-size:.72rem;color:#94a3b8; }
+    @media(max-width:600px){.letterhead{flex-direction:column;padding:20px;}.lh-right{text-align:left;}.info-grid{grid-template-columns:1fr;}.doc-body{padding:20px;}.totals-wrap{justify-content:stretch;}.totals-table{width:100%;}.amount-input{width:110px;}}
+  </style>
+</head>
+<body>
+<div class="doc">
+
+  <!-- Letterhead -->
+  <div class="letterhead">
+    <div class="lh-logo">
+      <div class="icon-box"><i class="bi bi-shield-check"></i></div>
+      <div>
+        <div class="company-name">FraudGuard Insurance</div>
+        <div class="company-sub">Claims &amp; Assessments Division</div>
+      </div>
+    </div>
+    <div class="lh-right">
+      <div class="doc-title">INVOICE</div>
+      <div class="doc-meta">
+        <strong>Claim:</strong> {{ invoice.claim.claim_number }}<br>
+        <strong>Invoice&nbsp;Ref:</strong> {{ invoice.invoice_ref }}<br>
+        <strong>Date:</strong> {% now "F j, Y" %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="si"><i class="bi bi-calendar-event"></i>Incident: <span>{{ invoice.claim.incident_date|date:"M d, Y" }}</span></div>
+    <div class="si"><i class="bi bi-geo-alt"></i>Location: <span>{{ invoice.claim.incident_location|truncatechars:35 }}</span></div>
+    <div class="si"><i class="bi bi-patch-check-fill"></i>Status: <span>Quotation Approved</span></div>
+  </div>
+
+  <div class="doc-body">
+
+    <!-- From / To -->
+    <div class="info-grid">
+      <div class="ib">
+        <div class="label">Invoice To</div>
+        <div class="value">FraudGuard Insurance</div>
+        <div class="sub">Claims Assessment Division, Zambia</div>
+      </div>
+      <div class="ib">
+        <div class="label">Invoice From</div>
+        <div class="value">{{ invoice.garage_name }}</div>
+        <div class="sub">Automotive Repair Garage</div>
+      </div>
+    </div>
+
+    <!-- Vehicle -->
+    <div class="section-title"><i class="bi bi-car-front me-1"></i>Vehicle Details</div>
+    <div class="info-grid" style="margin-bottom:20px;">
+      <div class="ib">
+        <div class="label">Make &amp; Model</div>
+        <div class="value">{{ invoice.claim.car_make|default:"—" }} {{ invoice.claim.car_model|default:"" }}{% if invoice.claim.car_year %} ({{ invoice.claim.car_year }}){% endif %}</div>
+      </div>
+      {% if invoice.claim.car_registration_number %}
+      <div class="ib">
+        <div class="label">Registration</div>
+        <div class="value" style="text-transform:uppercase;letter-spacing:.05em;">{{ invoice.claim.car_registration_number }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Approved quote reference -->
+    <div style="margin-bottom:24px;">
+      <span class="approved-chip">
+        <i class="bi bi-patch-check-fill"></i>
+        Approved Quote: {{ qr.total_display }}
+        {% if qr.estimated_days %} &nbsp;·&nbsp; {{ qr.estimated_days }} day{{ qr.estimated_days|pluralize }} {% endif %}
+      </span>
+    </div>
+
+    <!-- Damage images -->
+    {% if damage_images %}
+    <div class="section-title"><i class="bi bi-search me-1"></i>Damage Reference Images</div>
+    <div class="img-row" style="margin-bottom:24px;">
+      {% for u in damage_images %}<div><a href="{{ u }}" target="_blank"><img src="{{ u }}" class="img-thumb damage" alt="damage"></a></div>{% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Damaged parts -->
+    {% if qr.damaged_parts_snapshot %}
+    <div class="section-title"><i class="bi bi-exclamation-triangle me-1"></i>Parts from Approved Quotation</div>
+    <div style="margin-bottom:24px;">
+      {% for p in qr.damaged_parts_snapshot %}<span class="part-chip">{{ p }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
+    <hr class="doc-divider">
+
+    <form method="post" novalidate id="invoice-form">
+      {% csrf_token %}
+
+      <!-- Invoice number -->
+      <div class="section-title"><i class="bi bi-hash me-1"></i>Invoice Reference</div>
+      <div style="margin-bottom:24px;">
+        <input type="text" name="invoice_number"
+               style="border:1px solid #e2e8f0;border-radius:8px;padding:9px 14px;font-size:.88rem;width:260px;font-family:inherit;background:#f8fafc;"
+               placeholder="e.g. INV-2026-001 (optional)">
+        <div style="font-size:.72rem;color:#94a3b8;margin-top:5px;">Your garage's own invoice number, if applicable.</div>
+      </div>
+
+      <!-- Line items -->
+      <div class="section-title"><i class="bi bi-list-ul me-1"></i>Invoice Line Items</div>
+      {% if quotation_line_items %}
+      <p style="font-size:.78rem;color:#059669;margin-bottom:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:8px 12px;">
+        <i class="bi bi-check-circle-fill me-1"></i>
+        Pre-filled from your approved quotation. Adjust descriptions or amounts where the final work differed, then add any additional items.
+      </p>
+      {% else %}
+      <p style="font-size:.78rem;color:#64748b;margin-bottom:14px;">
+        List each part or service. Add all completed repair work with final amounts.
+      </p>
+      {% endif %}
+
+      <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:16px;">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th>Description</th>
+              <th style="width:100px;">Type</th>
+              <th class="right" style="width:150px;">Amount (ZMW)</th>
+              <th style="width:36px;"></th>
+            </tr>
+          </thead>
+          <tbody id="line-items-body">
+            {% if quotation_line_items %}
+            {% comment %}Pre-filled from approved quotation — garage amends prices if needed{% endcomment %}
+            {% for item in quotation_line_items %}
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;"><input type="text" class="item-desc-input" value="{{ item.description }}"></td>
+              <td style="vertical-align:middle;">
+                <select class="item-type-select" onchange="calcTotal()">
+                  <option value="part" {% if item.type == 'part' %}selected{% endif %}>Part</option>
+                  <option value="labour" {% if item.type == 'labour' %}selected{% endif %}>Labour</option>
+                  <option value="other" {% if item.type == 'other' %}selected{% endif %}>Other</option>
+                </select>
+              </td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount" min="0" step="0.01"
+                         placeholder="0.00" value="{{ item.amount }}" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            {% for part in qr.damaged_parts_snapshot %}
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;"><input type="text" class="item-desc-input" value="{{ part }}"></td>
+              <td style="vertical-align:middle;"><select class="item-type-select" onchange="calcTotal()"><option value="part" selected>Part</option><option value="labour">Labour</option><option value="other">Other</option></select></td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount" min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+            {% empty %}
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;"><input type="text" class="item-desc-input" placeholder="e.g. Front Bumper Replacement"></td>
+              <td style="vertical-align:middle;"><select class="item-type-select" onchange="calcTotal()"><option value="part" selected>Part</option><option value="labour">Labour</option><option value="other">Other</option></select></td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount" min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <button type="button" onclick="addRow()"
+              style="display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;color:#1d4ed8;background:none;border:1.5px dashed #bfdbfe;border-radius:7px;padding:7px 16px;cursor:pointer;margin-bottom:24px;">
+        <i class="bi bi-plus-lg"></i> Add Item
+      </button>
+
+      <!-- Hidden fields -->
+      <input type="hidden" name="labour_cost"       id="labour_cost">
+      <input type="hidden" name="parts_cost"        id="parts_cost">
+      <input type="hidden" name="total_amount"      id="total_amount">
+      <input type="hidden" name="line_items_notes"  id="line_items_notes">
+
+      <!-- Totals -->
+      <div class="totals-wrap">
+        <table class="totals-table">
+          <tr><td>Parts Subtotal</td><td id="disp-parts">K —</td></tr>
+          <tr><td>Labour Subtotal</td><td id="disp-labour">K —</td></tr>
+          <tr><td>Other</td><td id="disp-other">K —</td></tr>
+          <tr class="total-row"><td>TOTAL INVOICE</td><td id="disp-total">K —</td></tr>
+        </table>
+      </div>
+
+      <!-- Exceeds quote warning -->
+      <div id="exceeds-warning" style="display:none;background:#fef2f2;border:1.5px solid #fca5a5;border-radius:8px;padding:.75rem 1rem;margin-bottom:16px;font-size:.82rem;color:#b91c1c;">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <strong>Warning:</strong> Your invoice total exceeds the approved quotation amount of
+        <strong>{{ qr.total_display }}</strong>. You can still submit, but the reviewer
+        will be notified and must verify before payment is processed.
+      </div>
+
+      <!-- Notes -->
+      <div class="section-title"><i class="bi bi-chat-left-text me-1"></i>Notes / Variations from Quotation</div>
+      <textarea name="notes_field" id="notes_field" class="notes-textarea" rows="3"
+                placeholder="Explain any differences from the approved quotation, or add any relevant notes…"></textarea>
+
+      <hr class="doc-divider">
+
+      <!-- Preparer -->
+      <div class="section-title"><i class="bi bi-person me-1"></i>Invoice Prepared By</div>
+      <div class="info-grid" style="margin-bottom:28px;">
+        <div class="ib">
+          <div class="label">Full Name</div>
+          <input type="text" name="preparer_name"
+                 style="width:100%;border:none;border-bottom:1px solid #e2e8f0;padding:6px 0;font-size:.88rem;font-weight:600;color:#0f172a;outline:none;background:transparent;margin-top:14px;"
+                 placeholder="e.g. John Banda">
+          <div class="sub" style="margin-top:6px;">Person who prepared this invoice</div>
+        </div>
+        <div class="ib">
+          <div class="label">Authorised Signatory</div>
+          <div style="border-bottom:1px solid #e2e8f0;padding-bottom:20px;margin-top:20px;"></div>
+          <div class="sub" style="margin-top:6px;">Signature</div>
+        </div>
+      </div>
+
+      <!-- Terms -->
+      <div class="section-title"><i class="bi bi-file-text me-1"></i>Terms &amp; Conditions</div>
+      <div class="terms-box" style="margin-bottom:24px;">
+        By submitting this invoice you confirm:
+        <ol>
+          <li>All amounts are in Zambian Kwacha (ZMW) and reflect the actual final costs of repair.</li>
+          <li>The repairs described match the approved quotation scope. Variations are explained in the notes.</li>
+          <li>This invoice is submitted in good faith and is accurate to the best of your knowledge.</li>
+          <li>Submission of a falsified invoice may result in disqualification and legal action.</li>
+        </ol>
+      </div>
+
+      <button type="submit" class="submit-btn" onclick="return prepareSubmit()">
+        <i class="bi bi-send-fill me-2"></i>Submit Invoice to FraudGuard Insurance
+      </button>
+
+      <p style="text-align:center;font-size:.72rem;color:#94a3b8;margin-top:12px;margin-bottom:0;">
+        <i class="bi bi-shield-lock me-1"></i>
+        Secured with a unique token. Submission is permanently logged.
+      </p>
+    </form>
+
+  </div>
+
+  <div class="doc-footer">
+    <div>FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia</div>
+    <div>Ref: {{ invoice.claim.claim_number }} &nbsp;·&nbsp; {{ invoice.invoice_ref }}</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Approved quotation total for validation
+  const approvedTotal = {{ qr.total_quoted|default:"null" }};
+
+  function fmt(n) {
+    if (!n || isNaN(n)) return 'K —';
+    return 'K ' + Number(n).toLocaleString('en-ZM', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function renumberRows() {
+    document.querySelectorAll('#line-items-body .line-item-row').forEach((r,i)=>{
+      const c=r.querySelector('.row-num'); if(c) c.textContent=String(i+1).padStart(2,'0');
+    });
+  }
+  function calcTotal() {
+    let parts=0, labour=0, other=0;
+    document.querySelectorAll('#line-items-body .line-item-row').forEach(r=>{
+      const amt=parseFloat(r.querySelector('.line-amount')?.value)||0;
+      const type=r.querySelector('.item-type-select')?.value||'part';
+      if(type==='labour') labour+=amt;
+      else if(type==='other') other+=amt;
+      else parts+=amt;
+    });
+    const total=parts+labour+other;
+    document.getElementById('disp-parts').textContent  = parts  >0?fmt(parts) :'K —';
+    document.getElementById('disp-labour').textContent = labour >0?fmt(labour):'K —';
+    document.getElementById('disp-other').textContent  = other  >0?fmt(other) :'K —';
+    document.getElementById('disp-total').textContent  = total  >0?fmt(total) :'K —';
+    document.getElementById('parts_cost').value  = parts  >0?parts.toFixed(2) :'';
+    document.getElementById('labour_cost').value = labour >0?labour.toFixed(2):'';
+    document.getElementById('total_amount').value= total  >0?total.toFixed(2) :'';
+
+    // Show warning if invoice exceeds approved quotation
+    const warning = document.getElementById('exceeds-warning');
+    const submitBtn = document.querySelector('.submit-btn');
+    if (warning) {
+      if (approvedTotal !== null && total > 0 && total > approvedTotal) {
+        warning.style.display = 'block';
+        if (submitBtn) submitBtn.style.background = '#dc2626'; // red tint
+      } else {
+        warning.style.display = 'none';
+        if (submitBtn) submitBtn.style.background = '#1d4ed8'; // normal blue
+      }
+    }
+  }
+  function addRow() {
+    const tbody=document.getElementById('line-items-body');
+    const row=document.createElement('tr'); row.className='line-item-row';
+    row.innerHTML=`<td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+      <td style="vertical-align:middle;"><input type="text" class="item-desc-input" placeholder="Description"></td>
+      <td style="vertical-align:middle;"><select class="item-type-select" onchange="calcTotal()"><option value="part" selected>Part</option><option value="labour">Labour</option><option value="other">Other</option></select></td>
+      <td class="right" style="vertical-align:middle;"><div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;"><span style="color:#64748b;font-size:.8rem;">K</span><input type="number" class="amount-input line-amount" min="0" step="0.01" placeholder="0.00" oninput="calcTotal()"></div></td>
+      <td style="vertical-align:middle;text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)"><i class="bi bi-x-lg"></i></button></td>`;
+    tbody.appendChild(row); renumberRows(); row.querySelector('.item-desc-input').focus();
+  }
+  function removeRow(btn) {
+    const rows=document.querySelectorAll('#line-items-body .line-item-row');
+    if(rows.length<=1) return;
+    btn.closest('tr').remove(); renumberRows(); calcTotal();
+  }
+  function prepareSubmit() {
+    const items=[];
+    document.querySelectorAll('#line-items-body .line-item-row').forEach(r=>{
+      const desc=r.querySelector('.item-desc-input')?.value.trim()||'';
+      const type=r.querySelector('.item-type-select')?.value||'part';
+      const amt=parseFloat(r.querySelector('.line-amount')?.value)||0;
+      if(desc||amt>0) items.push({description:desc,type,amount:amt});
+    });
+    const lines=items.map((it,i)=>`${String(i+1).padStart(2,'0')}. ${it.description} (${it.type}) — K ${it.amount.toFixed(2)}`).join('\n');
+    const userNotes=document.getElementById('notes_field').value.trim();
+    const breakdown=lines?`ITEMISED BREAKDOWN:\n${lines}`:'';
+    document.getElementById('line_items_notes').value=breakdown+(breakdown&&userNotes?'\n\n':'')+userNotes;
+    calcTotal();
+    return true;
+  }
+  renumberRows(); calcTotal();
+  document.getElementById('line-items-body').addEventListener('change',e=>{
+    if(e.target.classList.contains('item-type-select')) calcTotal();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+{% extends 'base_internal.html' %}
+
+{% block title %}Part Pricing{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Part Pricing</h1>
+    <p>Manage reference prices for vehicle parts used in claim evaluation.</p>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  {% if request.GET.view != 'existing' %}
+  <div class="col-lg-7" id="add-part-price">
+    <div class="card-modern">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-primary me-2"></i>Add Part Price</h5>
+        <form method="post">
+          {% csrf_token %}
+          {{ form.non_field_errors }}
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Part Name <span class="text-danger">*</span></label>
+              {{ form.part_name }}
+              {{ form.part_name.errors }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Category <span class="text-danger">*</span></label>
+              {{ form.category }}
+              {{ form.category.errors }}
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Car Make</label>
+              {{ form.car_make }}
+              {{ form.car_make.errors }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Car Model</label>
+              {{ form.car_model }}
+              {{ form.car_model.errors }}
+            </div>
+          </div>
+
+          <hr class="my-3">
+          <h6 class="fw-bold mb-1 text-muted"><i class="bi bi-wrench me-1"></i> Repair &amp; Replacement Costs</h6>
+          <p class="small text-muted mb-3">Prices are optional. Leave them blank when the amount is not available yet.</p>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Min Repair Cost (ZMW)</label>
+              {{ form.min_price }}
+              {{ form.min_price.errors }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Max Repair Cost (ZMW)</label>
+              {{ form.max_price }}
+              {{ form.max_price.errors }}
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Full Replacement Cost (ZMW)</label>
+              {{ form.full_replacement_cost }}
+              {{ form.full_replacement_cost.errors }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Estimated Repair Time</label>
+              {{ form.estimated_repair_time }}
+              {{ form.estimated_repair_time.errors }}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Notes</label>
+            {{ form.notes }}
+            {{ form.notes.errors }}
+          </div>
+
+          <button type="submit" class="btn btn-primary-custom w-100">
+            <i class="bi bi-plus-lg me-1"></i> Add Part
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if request.GET.view == 'existing' %}
+  <div class="col-12" id="existing-parts">
+    <div class="card-modern">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3"><i class="bi bi-list-check text-primary me-2"></i>Existing Parts</h5>
+        <div class="table-responsive">
+          {% for part in parts %}
+          <form id="part-update-{{ part.id }}" method="post" action="{% url 'internal_part_pricing' %}?view=existing#existing-parts">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_part">
+            <input type="hidden" name="part_id" value="{{ part.id }}">
+          </form>
+          {% endfor %}
+          <table class="table table-modern align-middle" style="min-width:980px;">
+            <thead>
+              <tr>
+                <th style="width:18%;">Part Name</th>
+                <th style="width:16%;">Category</th>
+                <th style="width:26%;">Repair Cost</th>
+                <th style="width:16%;">Replacement</th>
+                <th style="width:16%;">Repair Time</th>
+                <th style="width:8%;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for part in parts %}
+              <tr data-part-row="{{ part.id }}">
+                <td class="fw-semibold">{{ part.part_name }}</td>
+                <td>
+                  <span class="part-display">{{ part.get_category_display }}</span>
+                  <select name="category" class="form-select form-select-sm part-edit d-none" form="part-update-{{ part.id }}" disabled>
+                    {% for value, label in part_categories %}
+                      <option value="{{ value }}" {% if part.category == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <span class="badge-role badge-user part-display">{{ part.repair_cost_range }}</span>
+                  <div class="d-flex gap-2 part-edit d-none">
+                    <input type="number" name="min_price" class="form-control form-control-sm" step="0.01" min="0" placeholder="Min" value="{{ part.min_price|default_if_none:'' }}" form="part-update-{{ part.id }}" disabled>
+                    <input type="number" name="max_price" class="form-control form-control-sm" step="0.01" min="0" placeholder="Max" value="{{ part.max_price|default_if_none:'' }}" form="part-update-{{ part.id }}" disabled>
+                  </div>
+                </td>
+                <td>
+                  <span class="text-muted part-display">{{ part.replacement_cost_display }}</span>
+                  <input type="number" name="full_replacement_cost" class="form-control form-control-sm part-edit d-none" step="0.01" min="0" placeholder="Optional" value="{{ part.full_replacement_cost|default_if_none:'' }}" form="part-update-{{ part.id }}" disabled>
+                </td>
+                <td>
+                  <span class="text-muted part-display">{{ part.estimated_repair_time|default:"—" }}</span>
+                  <input type="text" name="estimated_repair_time" class="form-control form-control-sm part-edit d-none" placeholder="e.g. 2-3 days" value="{{ part.estimated_repair_time }}" form="part-update-{{ part.id }}" disabled>
+                </td>
+                <td class="text-end">
+                  <div class="d-flex gap-1 justify-content-end">
+                    <button type="button" class="btn btn-sm btn-outline-primary part-edit-toggle" data-form-id="part-update-{{ part.id }}">
+                      <i class="bi bi-pencil-square me-1"></i><span>Edit</span>
+                    </button>
+                    {% if request.user.is_superuser %}
+                    <form method="post" action="{% url 'internal_part_pricing' %}?view=existing#existing-parts" class="m-0"
+                          onsubmit="return confirm('Delete \'{{ part.part_name }}\'? This cannot be undone.');">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="delete_part">
+                      <input type="hidden" name="part_id" value="{{ part.id }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if not parts %}
+        <div class="alert alert-modern mt-3" style="border-left-color:var(--gray-300);background:var(--gray-50);">
+          <i class="bi bi-info-circle me-1"></i> No part prices have been added yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.part-edit-toggle').forEach(function(button) {
+      button.addEventListener('click', function() {
+        const row = button.closest('[data-part-row]');
+        const isEditing = row.classList.contains('is-editing');
+        const form = document.getElementById(button.dataset.formId);
+
+        if (!isEditing) {
+          row.classList.add('is-editing');
+          row.querySelectorAll('.part-display').forEach(el => el.classList.add('d-none'));
+          row.querySelectorAll('.part-edit').forEach(el => {
+            el.classList.remove('d-none');
+            el.querySelectorAll('input, select, textarea').forEach(child => child.disabled = false);
+            if ('disabled' in el) el.disabled = false;
+          });
+          button.classList.remove('btn-outline-primary');
+          button.classList.add('btn-primary');
+          button.innerHTML = '<i class="bi bi-save me-1"></i><span>Save</span>';
+          return;
+        }
+
+        row.querySelectorAll('.part-edit').forEach(el => {
+          el.querySelectorAll('input, select, textarea').forEach(child => child.disabled = false);
+          if ('disabled' in el) el.disabled = false;
+        });
+        form.requestSubmit();
+      });
+    });
+  });
+</script>
+{% endblock %}

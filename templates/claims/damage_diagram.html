@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Select Damaged Parts</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      background: #1e293b;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      padding: .85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+    .topbar-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg,#ef4444,#dc2626);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .topbar h1 { font-size: 1rem; font-weight: 700; color: #fff; margin: 0; }
+    .topbar p  { font-size: .75rem; color: rgba(255,255,255,.5); margin: 0; }
+    .done-btn {
+      margin-left: auto;
+      background: linear-gradient(135deg,#2563eb,#1d4ed8);
+      border: none; color: #fff; font-weight: 700;
+      padding: .6rem 1.75rem; border-radius: 10px;
+      font-size: .9rem; cursor: pointer;
+      display: flex; align-items: center; gap: .5rem;
+      transition: all .2s; flex-shrink: 0;
+    }
+    .done-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(37,99,235,.4); }
+    .diagram-wrap {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(680px, 1fr) 236px;
+      gap: 1rem;
+      align-items: stretch;
+      padding: 1.25rem;
+      overflow: auto;
+      position: relative;
+    }
+    #diagramSvg {
+      width: 100%;
+      min-width: 680px;
+      min-height: min(78vh, 760px);
+      border-radius: 16px;
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      display: block;
+    }
+    .lane-label {
+      font-size: 16px;
+      font-weight: 900;
+      fill: #0f172a;
+      letter-spacing: .05em;
+    }
+    .dpart { cursor: pointer; transition: fill .15s, stroke .15s, filter .15s; }
+    .part-label { pointer-events: none; font-weight: 900; fill: #334155; }
+    .glass-label { fill: #1d4ed8; }
+    .wheel-label { fill: #0f172a; }
+    .legend-card {
+      align-self: start;
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      background: #fff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: .85rem .95rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,.1);
+      z-index: 10;
+    }
+    .legend-card p {
+      font-size: .68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #1e293b;
+      margin-bottom: .45rem;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: .35rem;
+    }
+    .legend-card table { width: 100%; border-collapse: collapse; font-size: .75rem; }
+    .legend-card td { padding: .16rem 0; vertical-align: top; }
+    .legend-code { width: 44px; font-weight: 800; color: #334155; }
+    .legend-glass { color: #1d4ed8; }
+    .legend-wheel { color: #0f172a; }
+    .legend-name { color: #64748b; }
+    .part-tooltip {
+      position: fixed;
+      z-index: 1000;
+      display: none;
+      pointer-events: none;
+      transform: translate(12px, 12px);
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15,23,42,.28);
+      padding: .35rem .55rem;
+      font-size: .75rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .bottombar {
+      background: #1e293b;
+      border-top: 1px solid rgba(255,255,255,.08);
+      padding: .75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      min-height: 54px;
+    }
+    .bottombar-label { font-size: .75rem; color: rgba(255,255,255,.45); flex-shrink: 0; }
+    #tagWrap { display: flex; flex-wrap: wrap; gap: .5rem; flex: 1; }
+    .tag {
+      background: rgba(239,68,68,.25);
+      border: 1px solid rgba(239,68,68,.4);
+      color: #fca5a5;
+      font-size: .72rem; font-weight: 700;
+      padding: .22rem .65rem;
+      border-radius: 20px;
+    }
+    .count-badge {
+      margin-left: auto;
+      background: rgba(239,68,68,.2);
+      border: 1px solid rgba(239,68,68,.3);
+      color: #fca5a5;
+      font-size: .75rem; font-weight: 700;
+      padding: .25rem .85rem;
+      border-radius: 20px;
+      flex-shrink: 0;
+    }
+    @media (max-width: 980px) {
+      .topbar { align-items: flex-start; flex-wrap: wrap; padding: .8rem 1rem; }
+      .done-btn { width: 100%; justify-content: center; margin-left: 0; }
+      .diagram-wrap { grid-template-columns: minmax(0, 1fr); gap: .85rem; padding: 1rem; }
+      .legend-card { max-height: 240px; }
+    }
+    @media (max-width: 640px) {
+      .topbar-icon { width: 34px; height: 34px; }
+      .topbar h1 { font-size: .95rem; }
+      .topbar p { line-height: 1.35; }
+      .diagram-wrap { padding: .75rem; }
+      #diagramSvg { min-width: 640px; border-radius: 12px; }
+      .bottombar { align-items: flex-start; padding: .7rem 1rem; }
+      .count-badge { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="topbar-icon"><i class="bi bi-car-front-fill text-white" style="font-size:1rem;"></i></div>
+    <div>
+      <h1>Vehicle Damage Diagram</h1>
+      {% if read_only %}
+      <p>Read-only view — parts selected by the claimant are highlighted in red.</p>
+      {% else %}
+      <p>Click the damaged areas. The left side of the car is at the top and the right side is at the bottom.</p>
+      {% endif %}
+    </div>
+    {% if read_only %}
+    <button class="done-btn" id="doneBtn" onclick="window.close(); history.back();">
+      <i class="bi bi-arrow-left-circle-fill"></i> Close
+    </button>
+    {% else %}
+    <button class="done-btn" id="doneBtn">
+      <i class="bi bi-check-circle-fill"></i> Done — Return to Form
+    </button>
+    {% endif %}
+  </div>
+
+  <div class="diagram-wrap">
+    <div class="part-tooltip" id="partTooltip" role="tooltip"></div>
+
+    <svg id="diagramSvg" viewBox="0 0 920 1480" xmlns="http://www.w3.org/2000/svg" aria-label="Static 3D vehicle damage diagram">
+      <defs>
+        <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#0f172a" flood-opacity=".16"/>
+        </filter>
+        <linearGradient id="sideFace" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stop-color="#eef2f7"/>
+          <stop offset="1" stop-color="#cbd5e1"/>
+        </linearGradient>
+        <linearGradient id="topFace" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#f8fafc"/>
+          <stop offset="1" stop-color="#dbe4ef"/>
+        </linearGradient>
+        <linearGradient id="frontFace" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stop-color="#e5edf7"/>
+          <stop offset="1" stop-color="#b9c7d8"/>
+        </linearGradient>
+      </defs>
+
+      <text x="460" y="44" text-anchor="middle" class="lane-label">LEFT SIDE</text>
+      <text x="460" y="426" text-anchor="middle" class="lane-label">RIGHT SIDE</text>
+      <line x1="70" y1="390" x2="850" y2="390" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="10 10"/>
+
+      <!-- LEFT SIDE STATIC 3D VIEW. Front of vehicle is on the right. -->
+      <g filter="url(#softShadow)">
+        <polygon points="132,190 180,150 760,150 812,190 760,308 132,308" fill="url(#topFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="132,190 760,190 760,308 132,308" fill="url(#sideFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="760,190 812,190 812,286 760,308" fill="url(#frontFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="86,210 132,190 132,308 86,286" fill="url(#frontFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="245,150 324,82 586,82 666,150" fill="#dbe4ef" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="324,82 586,82 626,150 286,150" fill="#edf3f9" stroke="#94a3b8" stroke-width="2"/>
+      </g>
+
+      <polygon class="dpart" data-part="Rear Bumper" points="86,210 132,190 132,308 86,286" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="111" y="252" text-anchor="middle" font-size="12" class="part-label">RB</text>
+
+      <polygon class="dpart" data-part="Boot" points="132,190 180,150 250,150 218,190" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="186" y="176" text-anchor="middle" font-size="12" class="part-label">BT</text>
+
+      <polygon class="dpart" data-part="Rear Windscreen" points="245,150 324,82 354,82 300,150" fill="rgba(147,197,253,.36)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="302" y="121" text-anchor="middle" font-size="12" class="part-label glass-label">RWS</text>
+
+      <polygon class="dpart" data-part="Roof" points="354,82 586,82 626,150 300,150" fill="rgba(220,226,234,.86)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="466" y="122" text-anchor="middle" font-size="17" class="part-label">RF</text>
+
+      <polygon class="dpart" data-part="Windscreen" points="586,82 666,150 626,150 560,82" fill="rgba(147,197,253,.36)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="609" y="121" text-anchor="middle" font-size="12" class="part-label glass-label">WS</text>
+
+      <polygon class="dpart" data-part="Bonnet" points="666,150 760,150 812,190 704,190" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="733" y="176" text-anchor="middle" font-size="12" class="part-label">BN</text>
+
+      <polygon class="dpart" data-part="Front Bumper" points="760,236 812,222 812,286 760,308" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="787" y="267" text-anchor="middle" font-size="12" class="part-label">FB</text>
+
+      <polygon class="dpart" data-part="Rear Left Door" points="186,190 315,190 315,308 186,308" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="250" y="253" text-anchor="middle" font-size="14" class="part-label">RLD</text>
+
+      <polygon class="dpart" data-part="Front Left Door" points="488,190 628,190 628,308 488,308" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="558" y="253" text-anchor="middle" font-size="14" class="part-label">FLD</text>
+
+      <polygon class="dpart" data-part="Front Left Wing" points="628,218 760,218 760,308 628,308" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="694" y="266" text-anchor="middle" font-size="11" class="part-label">FLW</text>
+
+      <polygon class="dpart" data-part="Front Left Mirror" points="624,176 664,170 670,190 628,196" fill="rgba(203,213,225,.72)" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4"/>
+      <text x="647" y="186" text-anchor="middle" font-size="9" class="part-label">FLM</text>
+
+      <polygon class="dpart" data-part="Rear Left Glass" points="326,94 420,94 404,150 300,150" fill="rgba(147,197,253,.32)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="363" y="126" text-anchor="middle" font-size="12" class="part-label glass-label">RLG</text>
+
+      <polygon class="dpart" data-part="Front Left Glass" points="500,94 586,94 626,150 484,150" fill="rgba(147,197,253,.32)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="552" y="126" text-anchor="middle" font-size="12" class="part-label glass-label">FLG</text>
+
+      <ellipse class="dpart" data-part="Rear Left Wheel" cx="250" cy="320" rx="42" ry="38" fill="rgba(15,23,42,.1)" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5"/>
+      <ellipse cx="250" cy="320" rx="18" ry="16" fill="rgba(15,23,42,.07)" stroke="#0f172a" stroke-width="1.5" pointer-events="none"/>
+      <text x="250" y="324" text-anchor="middle" font-size="11" class="part-label wheel-label">RLWh</text>
+
+      <ellipse class="dpart" data-part="Front Left Wheel" cx="654" cy="320" rx="42" ry="38" fill="rgba(15,23,42,.1)" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5"/>
+      <ellipse cx="654" cy="320" rx="18" ry="16" fill="rgba(15,23,42,.07)" stroke="#0f172a" stroke-width="1.5" pointer-events="none"/>
+      <text x="654" y="324" text-anchor="middle" font-size="11" class="part-label wheel-label">FLWh</text>
+
+      <!-- RIGHT SIDE STATIC 3D VIEW. Front of vehicle is on the right. -->
+      <g filter="url(#softShadow)">
+        <polygon points="132,568 180,528 760,528 812,568 760,686 132,686" fill="url(#topFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="132,568 760,568 760,686 132,686" fill="url(#sideFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="760,568 812,568 812,664 760,686" fill="url(#frontFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="86,588 132,568 132,686 86,664" fill="url(#frontFace)" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="245,528 324,460 586,460 666,528" fill="#dbe4ef" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="324,460 586,460 626,528 286,528" fill="#edf3f9" stroke="#94a3b8" stroke-width="2"/>
+      </g>
+
+      <polygon class="dpart" data-part="Rear Right Door" points="186,568 315,568 315,686 186,686" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="250" y="631" text-anchor="middle" font-size="14" class="part-label">RRD</text>
+
+      <polygon class="dpart" data-part="Front Right Door" points="488,568 628,568 628,686 488,686" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="558" y="631" text-anchor="middle" font-size="14" class="part-label">FRD</text>
+
+      <polygon class="dpart" data-part="Front Right Wing" points="628,596 760,596 760,686 628,686" fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="694" y="644" text-anchor="middle" font-size="11" class="part-label">FRW</text>
+
+      <polygon class="dpart" data-part="Front Right Mirror" points="624,554 664,548 670,568 628,574" fill="rgba(203,213,225,.72)" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4"/>
+      <text x="647" y="564" text-anchor="middle" font-size="9" class="part-label">FRM</text>
+
+      <polygon class="dpart" data-part="Rear Right Glass" points="326,472 420,472 404,528 300,528" fill="rgba(147,197,253,.32)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="363" y="504" text-anchor="middle" font-size="12" class="part-label glass-label">RRG</text>
+
+      <polygon class="dpart" data-part="Front Right Glass" points="500,472 586,472 626,528 484,528" fill="rgba(147,197,253,.32)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="552" y="504" text-anchor="middle" font-size="12" class="part-label glass-label">FRG</text>
+
+      <ellipse class="dpart" data-part="Rear Right Wheel" cx="250" cy="698" rx="42" ry="38" fill="rgba(15,23,42,.1)" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5"/>
+      <ellipse cx="250" cy="698" rx="18" ry="16" fill="rgba(15,23,42,.07)" stroke="#0f172a" stroke-width="1.5" pointer-events="none"/>
+      <text x="250" y="702" text-anchor="middle" font-size="11" class="part-label wheel-label">RRWh</text>
+
+      <ellipse class="dpart" data-part="Front Right Wheel" cx="654" cy="698" rx="42" ry="38" fill="rgba(15,23,42,.1)" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="5"/>
+      <ellipse cx="654" cy="698" rx="18" ry="16" fill="rgba(15,23,42,.07)" stroke="#0f172a" stroke-width="1.5" pointer-events="none"/>
+      <text x="654" y="702" text-anchor="middle" font-size="11" class="part-label wheel-label">FRWh</text>
+
+      <!-- ── Divider ── -->
+      <line x1="70" y1="770" x2="850" y2="770" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="10 10"/>
+
+      <!-- ═══════════════════════════════════════════════
+           FRONT VIEW  (top of car facing viewer)
+           Parts: Front Bumper, Grill, Bonnet, Headlights
+      ════════════════════════════════════════════════════ -->
+      <text x="460" y="808" text-anchor="middle" class="lane-label">FRONT VIEW</text>
+
+      <!-- Car body outline — front face -->
+      <g filter="url(#softShadow)">
+        <!-- Main body rectangle -->
+        <rect x="200" y="840" width="520" height="260" rx="30" fill="url(#sideFace)" stroke="#94a3b8" stroke-width="2"/>
+        <!-- Roof bulge (top centre) -->
+        <rect x="310" y="820" width="300" height="50" rx="14" fill="url(#topFace)" stroke="#94a3b8" stroke-width="2"/>
+      </g>
+
+      <!-- Front Bumper — bottom strip -->
+      <rect class="dpart" data-part="Front Bumper"
+            x="200" y="1050" width="520" height="50" rx="0 0 30 30"
+            fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="460" y="1081" text-anchor="middle" font-size="14" class="part-label">Front Bumper</text>
+
+      <!-- Grill — centre bottom area -->
+      <rect class="dpart" data-part="Grill"
+            x="330" y="960" width="200" height="85" rx="10"
+            fill="rgba(15,23,42,.1)" stroke="#0f172a" stroke-width="2" stroke-dasharray="6"/>
+      <!-- grill slats (decorative, pointer-events none) -->
+      <line x1="330" y1="985" x2="530" y2="985" stroke="#64748b" stroke-width="1.5" pointer-events="none"/>
+      <line x1="330" y1="1005" x2="530" y2="1005" stroke="#64748b" stroke-width="1.5" pointer-events="none"/>
+      <line x1="330" y1="1025" x2="530" y2="1025" stroke="#64748b" stroke-width="1.5" pointer-events="none"/>
+      <text x="430" y="1012" text-anchor="middle" font-size="13" class="part-label">Grill</text>
+
+      <!-- Bonnet — top area of front face -->
+      <rect class="dpart" data-part="Bonnet"
+            x="200" y="840" width="520" height="115" rx="30 30 0 0"
+            fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="460" y="906" text-anchor="middle" font-size="16" class="part-label">Bonnet</text>
+
+      <!-- Left headlight area -->
+      <ellipse class="dpart" data-part="Front Left Glass"
+               cx="258" cy="1000" rx="42" ry="28"
+               fill="rgba(147,197,253,.4)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="258" y="1004" text-anchor="middle" font-size="10" class="part-label glass-label">FLG</text>
+
+      <!-- Right headlight area -->
+      <ellipse class="dpart" data-part="Front Right Glass"
+               cx="662" cy="1000" rx="42" ry="28"
+               fill="rgba(147,197,253,.4)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="662" y="1004" text-anchor="middle" font-size="10" class="part-label glass-label">FRG</text>
+
+      <!-- ── Divider ── -->
+      <line x1="70" y1="1130" x2="850" y2="1130" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="10 10"/>
+
+      <!-- ═══════════════════════════════════════════════
+           REAR VIEW  (back of car facing viewer)
+           Parts: Rear Bumper, Boot/Trunk, Rear Windscreen
+      ════════════════════════════════════════════════════ -->
+      <text x="460" y="1168" text-anchor="middle" class="lane-label">REAR VIEW</text>
+
+      <!-- Car body outline — rear face -->
+      <g filter="url(#softShadow)">
+        <rect x="200" y="1200" width="520" height="240" rx="30" fill="url(#sideFace)" stroke="#94a3b8" stroke-width="2"/>
+        <!-- Roof bulge -->
+        <rect x="310" y="1180" width="300" height="50" rx="14" fill="url(#topFace)" stroke="#94a3b8" stroke-width="2"/>
+      </g>
+
+      <!-- Rear Bumper — bottom strip -->
+      <rect class="dpart" data-part="Rear Bumper"
+            x="200" y="1390" width="520" height="50" rx="0 0 30 30"
+            fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="460" y="1421" text-anchor="middle" font-size="14" class="part-label">Rear Bumper</text>
+
+      <!-- Boot — top area of rear face -->
+      <rect class="dpart" data-part="Boot"
+            x="200" y="1200" width="520" height="110" rx="30 30 0 0"
+            fill="rgba(203,213,225,.58)" stroke="#64748b" stroke-width="2" stroke-dasharray="6"/>
+      <text x="460" y="1263" text-anchor="middle" font-size="16" class="part-label">Boot / Trunk</text>
+
+      <!-- Rear Windscreen — centre -->
+      <rect class="dpart" data-part="Rear Windscreen"
+            x="280" y="1315" width="360" height="70" rx="12"
+            fill="rgba(147,197,253,.36)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="460" y="1355" text-anchor="middle" font-size="13" class="part-label glass-label">Rear Windscreen</text>
+
+      <!-- Left tail-light -->
+      <ellipse class="dpart" data-part="Rear Left Glass"
+               cx="240" cy="1350" rx="30" ry="22"
+               fill="rgba(147,197,253,.4)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="240" y="1354" text-anchor="middle" font-size="9" class="part-label glass-label">RLG</text>
+
+      <!-- Right tail-light -->
+      <ellipse class="dpart" data-part="Rear Right Glass"
+               cx="680" cy="1350" rx="30" ry="22"
+               fill="rgba(147,197,253,.4)" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6"/>
+      <text x="680" y="1354" text-anchor="middle" font-size="9" class="part-label glass-label">RRG</text>
+    </svg>
+
+    <div class="legend-card">
+      <p>Abbreviations</p>
+      <table id="legendTable"></table>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <span class="bottombar-label">Selected:</span>
+    <div id="tagWrap">
+      <span id="noSelectMsg" style="font-size:.78rem;color:rgba(255,255,255,.35);">None — click a part above</span>
+    </div>
+    <span class="count-badge" id="countBadge">0 selected</span>
+  </div>
+
+  <script id="preloaded-parts" type="application/json">{{ damaged_parts_json|safe }}</script>
+
+  <script>
+  (function() {
+    var READ_ONLY = (new URLSearchParams(window.location.search).get('readonly') === '1');
+    var PRELOADED_RAW = document.getElementById('preloaded-parts');
+    var PRELOADED = [];
+    if (PRELOADED_RAW) {
+      try { PRELOADED = JSON.parse(PRELOADED_RAW.textContent); } catch(e) {}
+    }
+
+    var PARTS = [
+      { code: 'FB', name: 'Front Bumper', kind: 'body' },
+      { code: 'RB', name: 'Rear Bumper', kind: 'body' },
+      { code: 'BN', name: 'Bonnet', kind: 'body' },
+      { code: 'GR', name: 'Grill', kind: 'body' },
+      { code: 'BT', name: 'Boot / Trunk', save: 'Boot', kind: 'body' },
+      { code: 'RF', name: 'Roof', kind: 'body' },
+      { code: 'WS', name: 'Windscreen', kind: 'glass' },
+      { code: 'RWS', name: 'Rear Windscreen', kind: 'glass' },
+      { code: 'FLD', name: 'Front Left Door', kind: 'body' },
+      { code: 'FRD', name: 'Front Right Door', kind: 'body' },
+      { code: 'RLD', name: 'Rear Left Door', kind: 'body' },
+      { code: 'RRD', name: 'Rear Right Door', kind: 'body' },
+      { code: 'FLW', name: 'Front Left Wing', kind: 'body' },
+      { code: 'FRW', name: 'Front Right Wing', kind: 'body' },
+      { code: 'FLM', name: 'Front Left Mirror', kind: 'body' },
+      { code: 'FRM', name: 'Front Right Mirror', kind: 'body' },
+      { code: 'RLG', name: 'Rear Left Glass', kind: 'glass' },
+      { code: 'FLG', name: 'Front Left Glass', kind: 'glass' },
+      { code: 'RRG', name: 'Rear Right Glass', kind: 'glass' },
+      { code: 'FRG', name: 'Front Right Glass', kind: 'glass' },
+      { code: 'FLWh', name: 'Front Left Wheel', kind: 'wheel' },
+      { code: 'FRWh', name: 'Front Right Wheel', kind: 'wheel' },
+      { code: 'RLWh', name: 'Rear Left Wheel', kind: 'wheel' },
+      { code: 'RRWh', name: 'Rear Right Wheel', kind: 'wheel' }
+    ];
+
+    var selected = new Set();
+    var urlParams = new URLSearchParams(window.location.search);
+    var channelName = urlParams.get('ch') || 'damaged_parts_default';
+    var bc = !READ_ONLY && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(channelName) : null;
+    var tooltip = document.getElementById('partTooltip');
+
+    if (READ_ONLY) {
+      PRELOADED.forEach(function(p) { selected.add(p); });
+    } else {
+      var stored = localStorage.getItem(channelName) || localStorage.getItem('damaged_parts');
+      if (stored) { try { JSON.parse(stored).forEach(function(p) { selected.add(p); }); } catch(e) {} }
+    }
+
+    function save() {
+      if (READ_ONLY) return;
+      var arr = Array.from(selected);
+      var raw = JSON.stringify(arr);
+      localStorage.setItem(channelName, raw);
+      localStorage.setItem('damaged_parts', raw);
+      if (bc) bc.postMessage({ type: 'damaged_parts', parts: arr });
+    }
+
+    function renderLegend() {
+      var table = document.getElementById('legendTable');
+      table.innerHTML = PARTS.map(function(part) {
+        var cls = part.kind === 'glass' ? 'legend-glass' : (part.kind === 'wheel' ? 'legend-wheel' : '');
+        return '<tr><td class="legend-code ' + cls + '">' + part.code + '</td><td class="legend-name">' + part.name + '</td></tr>';
+      }).join('') + '<tr><td colspan="2" style="font-size:.62rem;color:#94a3b8;padding-top:.5rem;border-top:1px solid #f1f5f9;">Hover a part to see the full name</td></tr>';
+    }
+
+    function renderBottom() {
+      var arr = Array.from(selected);
+      var wrap = document.getElementById('tagWrap');
+      var badge = document.getElementById('countBadge');
+      if (badge) badge.textContent = arr.length + ' part' + (arr.length !== 1 ? 's' : '') + (READ_ONLY ? ' damaged' : ' selected');
+      if (wrap) {
+        wrap.innerHTML = arr.length
+          ? arr.map(function(p) { return '<span class="tag">' + p + '</span>'; }).join('')
+          : (READ_ONLY
+            ? '<span style="font-size:.78rem;color:rgba(255,255,255,.35);">No damaged parts recorded</span>'
+            : '<span style="font-size:.78rem;color:rgba(255,255,255,.35);">None — click a part above</span>');
+      }
+    }
+
+    function moveTooltip(evt) {
+      if (!tooltip) return;
+      var offset = 14;
+      var left = evt.clientX + offset;
+      var top = evt.clientY + offset;
+      var bounds = tooltip.getBoundingClientRect();
+      if (left + bounds.width > window.innerWidth - 8) left = evt.clientX - bounds.width - offset;
+      if (top + bounds.height > window.innerHeight - 8) top = evt.clientY - bounds.height - offset;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+    }
+
+    function showTooltip(el, evt) {
+      if (!tooltip) return;
+      tooltip.textContent = el.getAttribute('data-part') || '';
+      tooltip.style.display = 'block';
+      moveTooltip(evt);
+    }
+
+    function hideTooltip() {
+      if (tooltip) tooltip.style.display = 'none';
+    }
+
+    function applyVisuals() {
+      document.querySelectorAll('.dpart').forEach(function(el) {
+        var part = el.getAttribute('data-part');
+        if (selected.has(part)) {
+          el.style.fill = 'rgba(239,68,68,.32)';
+          el.style.stroke = '#ef4444';
+          el.style.strokeWidth = '3';
+          el.style.filter = 'drop-shadow(0 0 6px rgba(239,68,68,.55))';
+        } else {
+          el.style.fill = el.getAttribute('data-orig-fill') || 'transparent';
+          el.style.stroke = el.getAttribute('data-orig-stroke') || '#64748b';
+          el.style.strokeWidth = el.getAttribute('data-orig-sw') || '2';
+          el.style.filter = '';
+        }
+      });
+    }
+
+    document.querySelectorAll('.dpart').forEach(function(el) {
+      el.setAttribute('data-orig-fill', el.getAttribute('fill') || 'transparent');
+      el.setAttribute('data-orig-stroke', el.getAttribute('stroke') || '#64748b');
+      el.setAttribute('data-orig-sw', el.getAttribute('stroke-width') || '2');
+
+      if (!READ_ONLY) {
+        el.addEventListener('click', function() {
+          var part = this.getAttribute('data-part');
+          if (selected.has(part)) selected.delete(part); else selected.add(part);
+          applyVisuals();
+          renderBottom();
+          save();
+        });
+        el.addEventListener('mouseenter', function(evt) {
+          showTooltip(this, evt);
+          if (!selected.has(this.getAttribute('data-part'))) {
+            this.style.fill = 'rgba(37,99,235,.15)';
+            this.style.stroke = '#2563eb';
+            this.style.filter = 'drop-shadow(0 0 4px rgba(37,99,235,.3))';
+          }
+        });
+        el.addEventListener('mousemove', moveTooltip);
+        el.addEventListener('mouseleave', function() {
+          hideTooltip();
+          if (!selected.has(this.getAttribute('data-part'))) {
+            this.style.fill = this.getAttribute('data-orig-fill');
+            this.style.stroke = this.getAttribute('data-orig-stroke');
+            this.style.strokeWidth = this.getAttribute('data-orig-sw');
+            this.style.filter = '';
+          }
+        });
+      } else {
+        el.addEventListener('mouseenter', function(evt) { showTooltip(this, evt); });
+        el.addEventListener('mousemove', moveTooltip);
+        el.addEventListener('mouseleave', hideTooltip);
+      }
+    });
+
+    var doneBtn = document.getElementById('doneBtn');
+    if (doneBtn) {
+      doneBtn.addEventListener('click', function() {
+        if (READ_ONLY) {
+          window.close();
+          setTimeout(function() { history.back(); }, 300);
+          return;
+        }
+        var arr = Array.from(selected);
+        save();
+        fetch('/claims/save-damaged-parts/', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': (document.cookie.match(/csrftoken=([^;]+)/) || ['',''])[1]
+          },
+          body: JSON.stringify({ parts: arr })
+        }).then(function() {
+          window.close();
+          setTimeout(function() { history.back(); }, 300);
+        }).catch(function() {
+          window.close();
+          setTimeout(function() { history.back(); }, 300);
+        });
+      });
+    }
+
+    renderLegend();
+    applyVisuals();
+    renderBottom();
+  })();
+  </script>
+</body>
+</html>

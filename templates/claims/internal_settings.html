@@ -1,0 +1,270 @@
+{% extends 'base_internal.html' %}
+{% block title %}Settings — FraudGuard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Account</p>
+    <h1>Employee Settings</h1>
+    <p class="text-muted mb-0">Your account details and portal preferences.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- Account profile card -->
+  <div class="col-lg-4">
+    <div class="card-modern h-100">
+      <div class="card-body text-center py-4">
+        <div style="width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.8rem;font-weight:800;margin:0 auto 1rem;">
+          {{ employee.username|first|upper }}
+        </div>
+        <h5 class="fw-bold mb-0">{{ employee.first_name|default:employee.username }}</h5>
+        <p class="text-muted small mb-3">{{ employee.email|default:"No email set" }}</p>
+        <span class="badge-role {% if employee.is_superuser %}badge-superuser{% elif employee.is_staff %}badge-staff{% else %}badge-user{% endif %}" style="font-size:.72rem;padding:.3rem .9rem;">
+          {% if employee.is_superuser %}Superuser{% elif employee.is_staff %}Staff{% else %}User{% endif %}
+        </span>
+        <div class="mt-4 pt-3 border-top text-start">
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Username</span>
+            <span class="small fw-bold">{{ employee.username }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2 border-bottom">
+            <span class="text-muted small fw-semibold">Email</span>
+            <span class="small fw-bold">{{ employee.email|default:"—" }}</span>
+          </div>
+          <div class="d-flex justify-content-between py-2">
+            <span class="text-muted small fw-semibold">Staff access</span>
+            <span class="small">
+              {% if employee.is_staff or employee.is_superuser %}
+                <span style="color:#15803d;font-weight:700;">✓ Yes</span>
+              {% else %}
+                <span style="color:var(--gray-400);">No</span>
+              {% endif %}
+            </span>
+          </div>
+        </div>
+        <p class="text-muted small mt-3 mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          To update your password or details, contact your administrator.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications + System settings -->
+  <div class="col-lg-8">
+    <div class="d-flex flex-column gap-4">
+
+      <!-- Notifications -->
+      <div class="card-modern">
+        <div class="card-body">
+          <h5 class="fw-bold mb-1"><i class="bi bi-bell-fill text-primary me-2"></i>Notification Preferences</h5>
+          <p class="text-muted small mb-4">Manage browser push alerts and notifications for claim status changes.</p>
+
+          <div id="notifStatusAlert" class="alert p-2.5 mb-3 d-none" style="font-size:.82rem;border-radius:10px;"></div>
+
+          <div class="d-flex flex-column gap-3">
+            <div class="d-flex align-items-center justify-content-between p-3 rounded-3" style="background:var(--gray-50);">
+              <div>
+                <div class="fw-semibold" style="font-size:.87rem;">Desktop notifications</div>
+                <div class="text-muted" style="font-size:.75rem;">Browser push notifications for claim status changes and new submissions</div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span id="desktopNotifBadge" class="badge bg-secondary" style="font-size:.7rem;font-weight:600;">Disabled</span>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="desktopNotifSwitch" style="width:2.2rem;height:1.1rem;cursor:pointer;">
+                </div>
+              </div>
+          <!-- Test Desktop Notification Action -->
+          <div class="mt-3 pt-3 border-top d-flex align-items-center justify-content-end">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="testDesktopNotifBtn">
+              <i class="bi bi-send-fill me-1"></i> Send Test Desktop Notification
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- System info -->
+      <div class="card-modern">
+        <div class="card-body">
+          <h5 class="fw-bold mb-4"><i class="bi bi-shield-lock-fill text-primary me-2"></i>System Information</h5>
+          <div class="d-flex flex-column gap-2">
+            <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+              <div style="width:34px;height:34px;border-radius:9px;background:#dbeafe;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-display text-primary" style="font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.85rem;">Review Mode</div>
+                <div class="text-muted" style="font-size:.78rem;">Claims are displayed sorted by submission date, most recent first.</div>
+              </div>
+            </div>
+            <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+              <div style="width:34px;height:34px;border-radius:9px;background:#fee2e2;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-exclamation-triangle-fill" style="color:#dc2626;font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.85rem;">Security Notice</div>
+                <div class="text-muted" style="font-size:.78rem;">Always use strong passwords and never share your login credentials.</div>
+              </div>
+            </div>
+            <div class="d-flex align-items-start gap-3 p-3 rounded-3" style="background:var(--gray-50);">
+              <div style="width:34px;height:34px;border-radius:9px;background:#f3e8ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-headset" style="color:#7c3aed;font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.85rem;">Support Contacts</div>
+                <div class="text-muted" style="font-size:.78rem;">Contact your IT administrator or support team if you need assistance.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const desktopSwitch = document.getElementById('desktopNotifSwitch');
+  const desktopBadge  = document.getElementById('desktopNotifBadge');
+  const testBtn        = document.getElementById('testDesktopNotifBtn');
+  const alertBox       = document.getElementById('notifStatusAlert');
+
+  function showAlert(msg, type = 'info') {
+    if (!alertBox) return;
+    alertBox.className = `alert alert-${type} alert-dismissible fade show p-2.5 mb-3`;
+    alertBox.innerHTML = `<i class="bi bi-${type === 'success' ? 'check-circle-fill' : type === 'danger' ? 'exclamation-circle-fill' : 'info-circle-fill'} me-1.5"></i>${msg}`;
+    alertBox.classList.remove('d-none');
+    setTimeout(() => { alertBox.classList.add('d-none'); }, 5000);
+  }
+
+  function updateDesktopBadgeState() {
+    if (!("Notification" in window)) {
+      desktopSwitch.checked = false;
+      desktopSwitch.disabled = true;
+      desktopBadge.className = 'badge bg-secondary';
+      desktopBadge.textContent = 'Not Supported';
+      return;
+    }
+
+    if (Notification.permission === 'denied') {
+      desktopSwitch.checked = false;
+      desktopBadge.className = 'badge bg-danger';
+      desktopBadge.textContent = 'Blocked in Browser';
+      localStorage.setItem('desktop_notifications_enabled', 'false');
+      return;
+    }
+
+    const isEnabled = localStorage.getItem('desktop_notifications_enabled') !== 'false' && Notification.permission === 'granted';
+    desktopSwitch.checked = isEnabled;
+    if (isEnabled) {
+      desktopBadge.className = 'badge bg-success';
+      desktopBadge.textContent = 'Active';
+    } else {
+      desktopBadge.className = 'badge bg-secondary';
+      desktopBadge.textContent = 'Disabled';
+    }
+  }
+
+  // Init state
+  updateDesktopBadgeState();
+
+  // Toggle Desktop Notifications
+  if (desktopSwitch) {
+    desktopSwitch.addEventListener('change', function() {
+      if (!("Notification" in window)) {
+        showAlert("Your browser does not support Desktop Notifications.", "warning");
+        desktopSwitch.checked = false;
+        return;
+      }
+
+      if (this.checked) {
+        if (Notification.permission === 'granted') {
+          localStorage.setItem('desktop_notifications_enabled', 'true');
+          updateDesktopBadgeState();
+          showAlert("Desktop push notifications enabled!", "success");
+          sendTestNotification();
+        } else if (Notification.permission !== 'denied') {
+          Notification.requestPermission().then(permission => {
+            if (permission === 'granted') {
+              localStorage.setItem('desktop_notifications_enabled', 'true');
+              updateDesktopBadgeState();
+              showAlert("Permission granted! Desktop push notifications are active.", "success");
+              sendTestNotification();
+            } else {
+              this.checked = false;
+              localStorage.setItem('desktop_notifications_enabled', 'false');
+              updateDesktopBadgeState();
+              showAlert("Browser notification permission was not granted.", "danger");
+            }
+          });
+        } else {
+          this.checked = false;
+          localStorage.setItem('desktop_notifications_enabled', 'false');
+          updateDesktopBadgeState();
+          showAlert("Notifications are blocked in your browser settings. Please enable them in your browser site permissions.", "danger");
+        }
+      } else {
+        localStorage.setItem('desktop_notifications_enabled', 'false');
+        updateDesktopBadgeState();
+        showAlert("Desktop notifications disabled.", "info");
+      }
+    });
+  }
+
+
+  // Helper for test notification
+  function sendTestNotification() {
+    if (!("Notification" in window) || Notification.permission !== 'granted') return;
+    try {
+      const notif = new Notification("FraudGuard System Notification", {
+        body: "Desktop push notifications are working! You will receive live alerts for claim status changes.",
+        icon: "https://cdn-icons-png.flaticon.com/512/1828/1828640.png"
+      });
+      notif.onclick = function() { window.focus(); };
+    } catch (e) {
+      console.warn("Could not fire test notification:", e);
+    }
+  }
+
+  // Test notification button
+  testBtn.addEventListener('click', function() {
+    if (!("Notification" in window)) {
+      showAlert("Your browser does not support Desktop Notifications.", "warning");
+      return;
+    }
+
+    if (Notification.permission === 'granted') {
+      localStorage.setItem('desktop_notifications_enabled', 'true');
+      desktopSwitch.checked = true;
+      updateDesktopBadgeState();
+      sendTestNotification();
+      showAlert("Test push notification sent!", "success");
+    } else {
+      Notification.requestPermission().then(permission => {
+        if (permission === 'granted') {
+          localStorage.setItem('desktop_notifications_enabled', 'true');
+          desktopSwitch.checked = true;
+          updateDesktopBadgeState();
+          sendTestNotification();
+          showAlert("Permission granted & test push notification sent!", "success");
+        } else {
+          showAlert("Notification permission blocked by browser.", "danger");
+        }
+      });
+    }
+  });
+});
+</script>
+
+
+{% endblock %}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Confirmation</title>
+  <style>
+    body { font-family:'Segoe UI',Arial,sans-serif; background:#f4f6f9; margin:0; padding:0; }
+    .wrapper { max-width:600px; margin:32px auto; background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+    .header { background:linear-gradient(135deg,#059669,#047857); padding:32px 36px; }
+    .header h1 { color:#fff; margin:0; font-size:22px; font-weight:700; }
+    .header p  { color:rgba(255,255,255,.85); margin:6px 0 0; font-size:14px; }
+    .body { padding:32px 36px; }
+    .body p { color:#374151; font-size:15px; line-height:1.6; margin:0 0 16px; }
+    .paid-banner { background:#f0fdf4;border:2px solid #86efac;border-radius:10px;padding:18px 20px;margin:20px 0;text-align:center; }
+    .paid-banner .icon { font-size:2.5rem;margin-bottom:6px; }
+    .paid-banner .title { font-size:1.1rem;font-weight:700;color:#14532d; }
+    .paid-banner .sub   { font-size:.85rem;color:#166534;margin-top:4px; }
+    .info-table { width:100%;border-collapse:collapse;margin:20px 0;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden; }
+    .info-table th { background:#f9fafb;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;text-align:left;font-weight:600;border-bottom:1px solid #e5e7eb; }
+    .info-table td { padding:12px 14px;font-size:14px;color:#111827;border-bottom:1px solid #f3f4f6; }
+    .info-table tr:last-child td { border-bottom:none; }
+    .info-table .total td { font-weight:700;font-size:15px;background:#f0fdf4;color:#14532d; }
+    .note { background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 18px;margin-top:24px;font-size:13px;color:#1e40af; }
+    .footer { background:#f9fafb;border-top:1px solid #e5e7eb;padding:20px 36px;text-align:center;font-size:12px;color:#9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>💰 Payment Confirmed</h1>
+      <p>FraudGuard Insurance — Claims &amp; Assessments Division</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ garage_name }}</strong>,</p>
+
+      <div class="paid-banner">
+        <div class="icon">💰</div>
+        <div class="title">Payment Has Been Processed</div>
+        <div class="sub">Your invoice for claim {{ claim.claim_number }} has been paid.</div>
+      </div>
+
+      <p>
+        We are pleased to confirm that payment for your invoice has been
+        processed. Please find the payment details below for your records.
+      </p>
+
+      <table class="info-table">
+        <tr><th colspan="2">Payment Details</th></tr>
+        <tr><td>Claim Number</td><td><strong>{{ claim.claim_number }}</strong></td></tr>
+        <tr><td>Invoice Ref</td><td>{{ invoice.invoice_ref }}</td></tr>
+        <tr><td>Vehicle</td><td>{{ claim.car_make }} {{ claim.car_model }}{% if claim.car_year %} ({{ claim.car_year }}){% endif %}</td></tr>
+        {% if invoice.total_amount %}
+        <tr class="total"><td>Amount Paid</td><td>K{{ invoice.total_amount|floatformat:2 }}</td></tr>
+        {% endif %}
+        <tr><td>Payment Method</td><td>{{ invoice.get_payment_method_display }}</td></tr>
+        {% if invoice.payment_reference %}
+        <tr><td>Payment Reference</td><td><strong>{{ invoice.payment_reference }}</strong></td></tr>
+        {% endif %}
+        <tr><td>Processed By</td><td>{{ paid_by }}</td></tr>
+        <tr><td>Payment Date</td><td>{{ paid_at }}</td></tr>
+      </table>
+
+      {% if invoice.payment_notes %}
+      <p style="font-size:.88rem;color:#374151;">
+        <strong>Notes:</strong> {{ invoice.payment_notes }}
+      </p>
+      {% endif %}
+
+      <div class="note">
+        📋 <strong>Please retain this confirmation</strong> for your records.
+        If you have any queries regarding this payment, please contact our
+        claims team quoting reference <strong>{{ claim.claim_number }}</strong>.
+      </div>
+    </div>
+    <div class="footer">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia<br>
+      Ref: {{ claim.claim_number }} &nbsp;·&nbsp; {{ invoice.invoice_ref }}
+    </div>
+  </div>
+</body>
+</html>

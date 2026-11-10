@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Claim Submitted — {{ claim.claim_number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .success-wrap {
+    min-height: 80vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .success-card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.10);
+    padding: 3rem 2.5rem;
+    max-width: 560px;
+    width: 100%;
+    text-align: center;
+  }
+  .success-icon {
+    width: 80px; height: 80px;
+    background: linear-gradient(135deg, #06d6a0, #0284c7);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1.5rem;
+    box-shadow: 0 8px 24px rgba(6,214,160,.3);
+    animation: popIn .5s cubic-bezier(.175,.885,.32,1.275) both;
+  }
+  @keyframes popIn {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .claim-number-badge {
+    display: inline-block;
+    background: #f0fdf4;
+    border: 2px solid #bbf7d0;
+    color: #15803d;
+    font-size: 1.15rem;
+    font-weight: 800;
+    padding: .5rem 1.5rem;
+    border-radius: 30px;
+    letter-spacing: .04em;
+    margin: 1rem 0;
+  }
+  .step-row {
+    display: flex;
+    align-items: flex-start;
+    gap: .85rem;
+    text-align: left;
+    padding: .75rem 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .step-row:last-child { border-bottom: none; }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #dbeafe; color: #1d4ed8;
+    font-weight: 700; font-size: .78rem;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: .1rem;
+  }
+  .step-text strong { font-size: .88rem; color: #1e293b; display: block; }
+  .step-text span { font-size: .78rem; color: #64748b; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="success-wrap">
+  <div class="success-card">
+
+    <!-- Animated tick icon -->
+    <div class="success-icon">
+      <i class="bi bi-check-lg text-white" style="font-size:2.2rem;"></i>
+    </div>
+
+    <h2 class="fw-800 mb-1" style="color:#0f172a;">Claim Submitted!</h2>
+    <p class="text-muted mb-3">Your insurance claim has been received and is now under review.</p>
+
+    <!-- Claim number -->
+    <div class="claim-number-badge">
+      <i class="bi bi-file-earmark-check me-2"></i>{{ claim.claim_number }}
+    </div>
+
+    <!-- Claimant name & date -->
+    <p class="text-muted small mt-1 mb-4">
+      Submitted by <strong>{{ claim.first_name }} {{ claim.last_name }}</strong>
+      &nbsp;·&nbsp;
+      {{ claim.created_at|date:"F j, Y" }} at {{ claim.created_at|date:"H:i" }}
+    </p>
+
+    <!-- What happens next -->
+    <div class="mb-4 p-3 rounded-3 text-start" style="background:#f8fafc;border:1px solid #e2e8f0;">
+      <p class="fw-700 mb-3" style="font-size:.85rem;color:#1e293b;text-transform:uppercase;letter-spacing:.04em;">
+        <i class="bi bi-clock-history text-primary me-2"></i>What happens next
+      </p>
+      <div class="step-row">
+        <div class="step-num">1</div>
+        <div class="step-text">
+          <strong>Claim received</strong>
+          <span>Your claim has been logged in the system and a reference number assigned.</span>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">2</div>
+        <div class="step-text">
+          <strong>Employee review</strong>
+          <span>An employee will review your submission and verify the documents provided.</span>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">3</div>
+        <div class="step-text">
+          <strong>Decision</strong>
+          <span>You will be notified of the outcome — approved or rejected — by the reviewing employee.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="d-flex flex-column gap-3">
+      <a href="{% url 'claim_create' %}" class="btn btn-primary btn-lg" style="border-radius:12px;">
+        <i class="bi bi-plus-circle me-2"></i>Submit Another Claim
+      </a>
+      <a href="{% url 'home' %}" class="btn btn-outline-secondary" style="border-radius:12px;">
+        <i class="bi bi-house me-2"></i>Back to Home
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Clear damaged parts selection now that the claim has been submitted successfully
+  localStorage.removeItem('damaged_parts');
+</script>
+{% endblock %}

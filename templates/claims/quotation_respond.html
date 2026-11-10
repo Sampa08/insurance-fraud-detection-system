@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Repair Quotation — {{ qr.claim.claim_number }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    body {
+      background: #e8ecf0;
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 14px;
+      color: #1a1a2e;
+      padding: 24px 12px 48px;
+    }
+
+    /* ── Document shell ── */
+    .doc {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.12);
+      overflow: hidden;
+    }
+
+    /* ── Letterhead ── */
+    .letterhead {
+      background: #0f172a;
+      padding: 28px 36px 24px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .letterhead-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .letterhead-logo .icon-box {
+      width: 44px; height: 44px;
+      background: #2563eb;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 1.2rem; flex-shrink: 0;
+    }
+    .letterhead-logo .company-name {
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .letterhead-logo .company-sub {
+      color: #94a3b8;
+      font-size: .72rem;
+      margin-top: 2px;
+    }
+    .letterhead-right {
+      text-align: right;
+    }
+    .letterhead-right .doc-title {
+      color: #fff;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+      line-height: 1;
+    }
+    .letterhead-right .doc-meta {
+      color: #64748b;
+      font-size: .75rem;
+      margin-top: 6px;
+      line-height: 1.6;
+    }
+    .letterhead-right .doc-meta strong { color: #94a3b8; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      background: #1e3a5f;
+      padding: 10px 36px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #93c5fd;
+      font-size: .75rem;
+    }
+    .status-item i { font-size: .85rem; }
+    .status-item span { color: #fff; font-weight: 600; }
+
+    /* ── Body padding ── */
+    .doc-body { padding: 32px 36px; }
+
+    /* ── Section headers ── */
+    .section-title {
+      font-size: .65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: #64748b;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    /* ── Info grid (from / to) ── */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+    .info-block .label {
+      font-size: .65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .info-block .value {
+      font-size: .88rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .info-block .sub {
+      font-size: .78rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* ── Vehicle + damage images ── */
+    .img-section { margin-bottom: 28px; }
+    .img-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .img-thumb {
+      width: 120px; height: 90px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      cursor: zoom-in;
+      transition: transform .15s;
+    }
+    .img-thumb:hover { transform: scale(1.03); }
+    .img-thumb.damage { border: 2px solid #fca5a5; }
+    .img-caption { font-size: .65rem; color: #94a3b8; text-align: center; margin-top: 3px; }
+
+    /* ── Damaged parts ── */
+    .parts-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px; }
+    .part-chip {
+      background: #fef9c3;
+      border: 1px solid #fde047;
+      color: #713f12;
+      font-size: .75rem;
+      font-weight: 600;
+      padding: .3rem .75rem;
+      border-radius: 20px;
+    }
+
+    /* ── Line items table ── */
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 0;
+      font-size: .86rem;
+    }
+    .items-table thead tr {
+      background: #f8fafc;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .items-table thead th {
+      padding: 10px 14px;
+      font-size: .65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #64748b;
+      text-align: left;
+    }
+    .items-table thead th.right { text-align: right; }
+    .items-table tbody tr { border-bottom: 1px solid #f1f5f9; }
+    .items-table tbody td {
+      padding: 12px 14px;
+      vertical-align: top;
+    }
+    .items-table tbody td.right { text-align: right; }
+    .items-table tbody tr:last-child { border-bottom: none; }
+    .item-name { font-weight: 600; color: #0f172a; }
+    .item-desc { font-size: .75rem; color: #64748b; margin-top: 2px; }
+    .amount-input {
+      text-align: right;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: .86rem;
+      font-weight: 600;
+      color: #0f172a;
+      width: 130px;
+      background: #f8fafc;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .amount-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+      background: #fff;
+    }
+    .days-input {
+      text-align: center;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: .86rem;
+      font-weight: 600;
+      color: #0f172a;
+      width: 80px;
+      background: #f8fafc;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .days-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+      background: #fff;
+    }
+
+    /* ── Line item row inputs ── */
+    .item-desc-input {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: .86rem;
+      color: #0f172a;
+      background: #f8fafc;
+      font-family: inherit;
+      transition: border-color .15s;
+    }
+    .item-desc-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+      background: #fff;
+    }
+    .item-type-select {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: .82rem;
+      color: #0f172a;
+      background: #f8fafc;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .item-type-select:focus {
+      outline: none;
+      border-color: #2563eb;
+    }
+    .remove-row-btn {
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: .85rem;
+      transition: color .15s, background .15s;
+    }
+    .remove-row-btn:hover { color: #ef4444; background: #fef2f2; }
+
+    /* ── Totals block ── */
+    .totals-wrap {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 0;
+    }
+    .totals-table {
+      width: 300px;
+      border-collapse: collapse;
+      font-size: .86rem;
+    }
+    .totals-table td {
+      padding: 7px 14px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .totals-table td:first-child { color: #64748b; }
+    .totals-table td:last-child { text-align: right; font-weight: 600; color: #0f172a; }
+    .totals-table .total-row {
+      background: #0f172a;
+      border-radius: 0;
+    }
+    .totals-table .total-row td {
+      color: #fff !important;
+      font-weight: 700;
+      font-size: .95rem;
+      border-top: none;
+      padding: 12px 14px;
+    }
+
+    /* ── Notes ── */
+    .notes-textarea {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: .86rem;
+      color: #0f172a;
+      resize: vertical;
+      min-height: 80px;
+      font-family: inherit;
+      background: #f8fafc;
+      transition: border-color .15s;
+    }
+    .notes-textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+      background: #fff;
+    }
+
+    /* ── Terms ── */
+    .terms-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: .75rem;
+      color: #64748b;
+      line-height: 1.6;
+    }
+    .terms-box ol { margin: 6px 0 0 16px; padding: 0; }
+    .terms-box li { margin-bottom: 4px; }
+
+    /* ── Submit ── */
+    .submit-btn {
+      display: block;
+      width: 100%;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      letter-spacing: .01em;
+    }
+    .submit-btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+    .submit-btn:active { transform: translateY(0); }
+
+    /* ── Divider ── */
+    .doc-divider {
+      border: none;
+      border-top: 1px solid #e2e8f0;
+      margin: 28px 0;
+    }
+
+    /* ── Footer ── */
+    .doc-footer {
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 14px 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .doc-footer .footer-left { font-size: .72rem; color: #94a3b8; }
+    .doc-footer .footer-right { font-size: .72rem; color: #94a3b8; }
+
+    @media (max-width: 600px) {
+      .letterhead { flex-direction: column; padding: 20px; }
+      .letterhead-right { text-align: left; }
+      .info-grid { grid-template-columns: 1fr; gap: 16px; }
+      .doc-body { padding: 20px; }
+      .doc-footer { padding: 14px 20px; flex-direction: column; align-items: flex-start; }
+      .status-bar { padding: 10px 20px; }
+      .totals-wrap { justify-content: stretch; }
+      .totals-table { width: 100%; }
+      .amount-input { width: 110px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="doc">
+
+  <!-- ── Letterhead ── -->
+  <div class="letterhead">
+    <div class="letterhead-logo">
+      <div class="icon-box"><i class="bi bi-shield-check"></i></div>
+      <div>
+        <div class="company-name">FraudGuard Insurance</div>
+        <div class="company-sub">Claims &amp; Assessments Division</div>
+      </div>
+    </div>
+    <div class="letterhead-right">
+      <div class="doc-title">REPAIR QUOTATION</div>
+      <div class="doc-meta">
+        <strong>Ref:</strong> {{ qr.claim.claim_number }}<br>
+        <strong>Quotation&nbsp;No:</strong> QR-{{ qr.token|stringformat:"s"|slice:":8"|upper }}<br>
+        <strong>Date:</strong> {% now "F j, Y" %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Status bar ── -->
+  <div class="status-bar">
+    <div class="status-item">
+      <i class="bi bi-calendar-event"></i>
+      Incident: <span>{{ qr.claim.incident_date|date:"M d, Y" }}</span>
+    </div>
+    <div class="status-item">
+      <i class="bi bi-geo-alt"></i>
+      Location: <span>{{ qr.claim.incident_location|truncatechars:40 }}</span>
+    </div>
+    <div class="status-item">
+      <i class="bi bi-clock"></i>
+      Status: <span>Awaiting Garage Response</span>
+    </div>
+  </div>
+
+  <!-- ── Body ── -->
+  <div class="doc-body">
+
+    <!-- From / To -->
+    <div class="info-grid">
+      <div class="info-block">
+        <div class="label">Quotation Requested By</div>
+        <div class="value">FraudGuard Insurance</div>
+        <div class="sub">Claims Assessment Division</div>
+        <div class="sub">Zambia</div>
+      </div>
+      <div class="info-block">
+        <div class="label">Quotation Requested From</div>
+        <div class="value">{{ qr.display_garage_name }}</div>
+        <div class="sub">Automotive Repair Garage</div>
+      </div>
+    </div>
+
+    <!-- Vehicle Details -->
+    <div class="section-title"><i class="bi bi-car-front me-1"></i>Vehicle Details</div>
+    <div class="info-grid" style="margin-bottom:28px;">
+      <div class="info-block">
+        <div class="label">Make &amp; Model</div>
+        <div class="value">
+          {{ qr.claim.car_make|default:"—" }} {{ qr.claim.car_model|default:"" }}
+          {% if qr.claim.car_year %}({{ qr.claim.car_year }}){% endif %}
+        </div>
+      </div>
+      {% if qr.claim.car_registration_number %}
+      <div class="info-block">
+        <div class="label">Registration Number</div>
+        <div class="value" style="text-transform:uppercase;letter-spacing:.05em;">
+          {{ qr.claim.car_registration_number }}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Damage images -->
+    {% if damage_images %}
+    <div class="section-title"><i class="bi bi-search me-1"></i>AI Damage Detection Images</div>
+    <div class="img-section">
+      <div style="font-size:.78rem;color:#64748b;margin-bottom:8px;">
+        Tap any image to enlarge. Use these to accurately price each repair item.
+      </div>
+      <div class="img-row">
+        {% for img_url in damage_images %}
+        <div>
+          <a href="{{ img_url }}" target="_blank">
+            <img src="{{ img_url }}" class="img-thumb damage" alt="Damage {{ forloop.counter }}">
+          </a>
+          <div class="img-caption">Damage {{ forloop.counter }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if vehicle_images %}
+    <div class="section-title"><i class="bi bi-camera me-1"></i>Vehicle Photos</div>
+    <div class="img-section">
+      <div class="img-row">
+        {% for img_url in vehicle_images %}
+        <div>
+          <a href="{{ img_url }}" target="_blank">
+            <img src="{{ img_url }}" class="img-thumb" alt="Photo {{ forloop.counter }}">
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Damaged parts -->
+    {% if qr.damaged_parts_snapshot %}
+    <div class="section-title"><i class="bi bi-exclamation-triangle me-1"></i>Reported Damaged Parts</div>
+    <div class="parts-row">
+      {% for part in qr.damaged_parts_snapshot %}
+      <span class="part-chip">{{ part }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <hr class="doc-divider">
+
+    <!-- Suggested Works -->
+    <div style="margin-bottom:24px;">
+      <div class="section-title"><i class="bi bi-check2-square me-1"></i>Suggested Works</div>
+      <p style="font-size:.78rem;color:#64748b;margin-bottom:12px;">
+        Tick any applicable works — they will be added as line items automatically. Enter the price for each ticked item.
+      </p>
+      <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+        {% for work in suggested_works_list %}
+        <div class="suggested-work-row" style="display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid #f1f5f9;background:#fff;transition:background .15s;"
+             onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+          <input type="checkbox" class="suggested-cb" id="sw_{{ forloop.counter }}"
+                 onchange="toggleSuggestedWork(this)"
+                 data-work="{{ work }}"
+                 style="width:16px;height:16px;cursor:pointer;accent-color:#2563eb;flex-shrink:0;">
+          <label for="sw_{{ forloop.counter }}" style="flex:1;font-size:.85rem;font-weight:500;color:#374151;cursor:pointer;margin:0;">
+            {{ work }}
+          </label>
+          <div class="sw-price-wrap" style="display:none;align-items:center;gap:4px;">
+            <span style="color:#64748b;font-size:.8rem;">K</span>
+            <input type="number" class="sw-price" min="0" step="0.01" placeholder="0.00"
+                   style="width:110px;text-align:right;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;font-size:.85rem;font-weight:600;background:#f8fafc;"
+                   oninput="calcTotal()">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p style="font-size:.7rem;color:#94a3b8;margin-top:6px;">
+        <i class="bi bi-info-circle me-1"></i>Ticked items are added to the Line Items table below with the price you enter.
+      </p>
+    </div>
+
+    <!-- Line items table -->
+    <form method="post" novalidate id="quotation-form">
+      {% csrf_token %}
+
+      <div class="section-title"><i class="bi bi-list-ul me-1"></i>Quotation Line Items</div>
+      <p style="font-size:.78rem;color:#64748b;margin-bottom:14px;">
+        List each part or service separately. Click <strong>+ Add Item</strong> to add more rows.
+        The total calculates automatically.
+      </p>
+
+      <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:16px;">
+        <table class="items-table" id="line-items-table">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th>Part / Service Description</th>
+              <th style="width:100px;">Type</th>
+              <th class="right" style="width:140px;">Amount (ZMW)</th>
+              <th style="width:36px;"></th>
+            </tr>
+          </thead>
+          <tbody id="line-items-body">
+            <!-- Pre-populated from damaged parts snapshot -->
+            {% for part in qr.damaged_parts_snapshot %}
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;">
+                <input type="text" class="item-desc-input" placeholder="e.g. {{ part }}"
+                       value="{{ part }}" required>
+              </td>
+              <td style="vertical-align:middle;">
+                <select class="item-type-select">
+                  <option value="part" selected>Part</option>
+                  <option value="labour">Labour</option>
+                  <option value="other">Other</option>
+                </select>
+              </td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount"
+                         min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;">
+                <button type="button" class="remove-row-btn" onclick="removeRow(this)" title="Remove">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </td>
+            </tr>
+            {% empty %}
+            <!-- Default blank rows if no damaged parts snapshot -->
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;">
+                <input type="text" class="item-desc-input" placeholder="e.g. Front Bumper Replacement" required>
+              </td>
+              <td style="vertical-align:middle;">
+                <select class="item-type-select">
+                  <option value="part" selected>Part</option>
+                  <option value="labour">Labour</option>
+                  <option value="other">Other</option>
+                </select>
+              </td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount"
+                         min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;">
+                <button type="button" class="remove-row-btn" onclick="removeRow(this)" title="Remove">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </td>
+            </tr>
+            <tr class="line-item-row">
+              <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+              <td style="vertical-align:middle;">
+                <input type="text" class="item-desc-input" placeholder="e.g. Labour — Panel Beating">
+              </td>
+              <td style="vertical-align:middle;">
+                <select class="item-type-select">
+                  <option value="part">Part</option>
+                  <option value="labour" selected>Labour</option>
+                  <option value="other">Other</option>
+                </select>
+              </td>
+              <td class="right" style="vertical-align:middle;">
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+                  <span style="color:#64748b;font-size:.8rem;">K</span>
+                  <input type="number" class="amount-input line-amount"
+                         min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:center;">
+                <button type="button" class="remove-row-btn" onclick="removeRow(this)" title="Remove">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Add row button -->
+      <button type="button" onclick="addRow()"
+              style="display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;
+                     color:#2563eb;background:none;border:1.5px dashed #bfdbfe;border-radius:7px;
+                     padding:7px 16px;cursor:pointer;margin-bottom:24px;transition:all .15s;"
+              onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='none'">
+        <i class="bi bi-plus-lg"></i> Add Item
+      </button>
+
+      <!-- Hidden fields for the backend -->
+      <input type="hidden" name="labour_cost"  id="labour_cost">
+      <input type="hidden" name="parts_cost"   id="parts_cost">
+      <input type="hidden" name="total_quoted" id="total_quoted">
+      <input type="hidden" name="line_items"   id="line_items_json">
+
+      <!-- Estimated repair time -->
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;padding:14px 16px;
+                  background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+        <i class="bi bi-calendar-check" style="color:#2563eb;font-size:1.1rem;"></i>
+        <div style="flex:1;">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#64748b;">
+            Estimated Repair Time
+          </div>
+          <div style="font-size:.78rem;color:#94a3b8;margin-top:2px;">Working days required to complete all repairs</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="number" name="estimated_days" id="estimated_days"
+                 class="days-input" min="1" step="1" placeholder="0">
+          <span style="color:#64748b;font-size:.85rem;font-weight:600;">days</span>
+        </div>
+      </div>
+
+      <!-- Totals -->
+      <div class="totals-wrap" style="margin-bottom:28px;">
+        <table class="totals-table">
+          <tr>
+            <td>Parts Subtotal</td>
+            <td id="disp-parts">K —</td>
+          </tr>
+          <tr>
+            <td>Labour Subtotal</td>
+            <td id="disp-labour">K —</td>
+          </tr>
+          <tr>
+            <td>Other</td>
+            <td id="disp-other">K —</td>
+          </tr>
+          <tr class="total-row">
+            <td>TOTAL QUOTED</td>
+            <td id="disp-total">K —</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Notes -->
+      <div class="section-title"><i class="bi bi-chat-left-text me-1"></i>Additional Notes</div>
+      <textarea name="garage_notes" id="garage_notes_field" class="notes-textarea" rows="3"
+                placeholder="Include any conditions, availability, warranty terms, parts sourcing notes, or other relevant information…"></textarea>
+
+      <hr class="doc-divider">
+
+      <!-- Terms -->
+      <div class="section-title"><i class="bi bi-file-text me-1"></i>Terms &amp; Conditions</div>
+      <div class="terms-box" style="margin-bottom:24px;">
+        By submitting this quotation you confirm the following:
+        <ol>
+          <li>All prices quoted are in Zambian Kwacha (ZMW) and are valid for 30 days from submission.</li>
+          <li>The quotation is based on the vehicle damage visible in the images provided.</li>
+          <li>Any additional damage found during repair will be reported before additional costs are incurred.</li>
+          <li>This quotation is submitted in good faith and reflects accurate market pricing.</li>
+          <li>Submission of a falsified or inflated quotation may result in disqualification and legal action.</li>
+        </ol>
+      </div>
+
+      <!-- Signature area -->
+      <div class="info-grid" style="margin-bottom:28px;">
+        <div class="info-block">
+          <div class="label">Submitted By (Garage)</div>
+          <div style="border-bottom:1px solid #e2e8f0;padding-bottom:20px;margin-top:20px;"></div>
+          <div class="sub" style="margin-top:6px;">Authorised Signatory</div>
+        </div>
+        <div class="info-block">
+          <div class="label">Full Name of Quotation Preparer</div>
+          <input type="text" name="preparer_name"
+                 style="width:100%;border:none;border-bottom:1px solid #e2e8f0;padding:6px 0;font-size:.88rem;font-weight:600;color:#0f172a;outline:none;background:transparent;margin-top:14px;"
+                 placeholder="e.g. John Banda">
+          <div class="sub" style="margin-top:6px;">Person who prepared this quotation</div>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="submit-btn" onclick="return prepareSubmit()">
+        <i class="bi bi-send-fill me-2"></i>Submit Quotation to FraudGuard Insurance
+      </button>
+
+      <p style="text-align:center;font-size:.72rem;color:#94a3b8;margin-top:12px;margin-bottom:0;">
+        <i class="bi bi-shield-lock me-1"></i>
+        This form is secured with a unique token. Your response is logged with a timestamp for audit purposes.
+      </p>
+
+    </form>
+
+  </div><!-- /doc-body -->
+
+  <!-- ── Footer ── -->
+  <div class="doc-footer">
+    <div class="footer-left">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia
+    </div>
+    <div class="footer-right">
+      Ref: {{ qr.claim.claim_number }} &nbsp;·&nbsp; QR-{{ qr.token|stringformat:"s"|slice:":8"|upper }}
+    </div>
+  </div>
+
+</div><!-- /doc -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function fmt(n) {
+    if (!n || isNaN(n)) return 'K —';
+    return 'K ' + Number(n).toLocaleString('en-ZM', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function toggleSuggestedWork(cb) {
+    const work     = cb.getAttribute('data-work');
+    const priceWrap = cb.closest('.suggested-work-row').querySelector('.sw-price-wrap');
+    const priceInput = priceWrap.querySelector('.sw-price');
+    const tbody    = document.getElementById('line-items-body');
+
+    if (cb.checked) {
+      // Show price input on the row
+      priceWrap.style.display = 'flex';
+      priceInput.focus();
+      // Add a new line item row pre-filled with this work name
+      const row = document.createElement('tr');
+      row.className = 'line-item-row';
+      row.dataset.swId = cb.id;
+      row.innerHTML = `
+        <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+        <td style="vertical-align:middle;">
+          <input type="text" class="item-desc-input" value="${work}" required>
+        </td>
+        <td style="vertical-align:middle;">
+          <select class="item-type-select" onchange="calcTotal()">
+            <option value="part">Part</option>
+            <option value="labour" selected>Labour</option>
+            <option value="other">Other</option>
+          </select>
+        </td>
+        <td class="right" style="vertical-align:middle;">
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+            <span style="color:#64748b;font-size:.8rem;">K</span>
+            <input type="number" class="amount-input line-amount" min="0" step="0.01"
+                   placeholder="0.00" oninput="syncSuggestedPrice(this, '${cb.id}'); calcTotal();">
+          </div>
+        </td>
+        <td style="vertical-align:middle;text-align:center;">
+          <button type="button" class="remove-row-btn" onclick="removeSuggestedRow(this,'${cb.id}')">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </td>`;
+      tbody.appendChild(row);
+      renumberRows();
+      // Sync price input: when line item price changes, update the checkbox row price too
+      priceInput.addEventListener('input', () => {
+        const lineRow = tbody.querySelector(`[data-sw-id="${cb.id}"]`);
+        if (lineRow) {
+          const lineAmt = lineRow.querySelector('.line-amount');
+          if (lineAmt) lineAmt.value = priceInput.value;
+          calcTotal();
+        }
+      });
+    } else {
+      // Uncheck: hide price input and remove the line item
+      priceWrap.style.display = 'none';
+      priceInput.value = '';
+      const existingRow = tbody.querySelector(`[data-sw-id="${cb.id}"]`);
+      if (existingRow) existingRow.remove();
+      renumberRows();
+      calcTotal();
+    }
+  }
+
+  function syncSuggestedPrice(lineInput, cbId) {
+    // Keep checkbox row price in sync with line item price
+    const cb = document.getElementById(cbId);
+    if (cb) {
+      const priceInput = cb.closest('.suggested-work-row')?.querySelector('.sw-price');
+      if (priceInput) priceInput.value = lineInput.value;
+    }
+  }
+
+  function removeSuggestedRow(btn, cbId) {
+    // Uncheck the checkbox when the row is removed via × button
+    const cb = document.getElementById(cbId);
+    if (cb) {
+      cb.checked = false;
+      const priceWrap = cb.closest('.suggested-work-row')?.querySelector('.sw-price-wrap');
+      if (priceWrap) {
+        priceWrap.style.display = 'none';
+        const pi = priceWrap.querySelector('.sw-price');
+        if (pi) pi.value = '';
+      }
+    }
+    btn.closest('tr').remove();
+    renumberRows();
+    calcTotal();
+  }
+
+  function renumberRows() {
+    document.querySelectorAll('#line-items-body .line-item-row').forEach((row, i) => {
+      const numCell = row.querySelector('.row-num');
+      if (numCell) numCell.textContent = String(i + 1).padStart(2, '0');
+    });
+  }
+
+  function calcTotal() {
+    let partsTotal  = 0;
+    let labourTotal = 0;
+    let otherTotal  = 0;
+
+    document.querySelectorAll('#line-items-body .line-item-row').forEach(row => {
+      const amt  = parseFloat(row.querySelector('.line-amount')?.value) || 0;
+      const type = row.querySelector('.item-type-select')?.value || 'part';
+      if (type === 'labour') labourTotal += amt;
+      else if (type === 'other') otherTotal += amt;
+      else partsTotal += amt;
+    });
+
+    const total = partsTotal + labourTotal + otherTotal;
+
+    document.getElementById('disp-parts').textContent  = partsTotal  > 0 ? fmt(partsTotal)  : 'K —';
+    document.getElementById('disp-labour').textContent = labourTotal > 0 ? fmt(labourTotal) : 'K —';
+    document.getElementById('disp-other').textContent  = otherTotal  > 0 ? fmt(otherTotal)  : 'K —';
+    document.getElementById('disp-total').textContent  = total       > 0 ? fmt(total)       : 'K —';
+
+    // Set hidden fields for the backend
+    document.getElementById('parts_cost').value   = partsTotal  > 0 ? partsTotal.toFixed(2)  : '';
+    document.getElementById('labour_cost').value  = labourTotal > 0 ? labourTotal.toFixed(2) : '';
+    document.getElementById('total_quoted').value = total       > 0 ? total.toFixed(2)       : '';
+  }
+
+  function addRow() {
+    const tbody = document.getElementById('line-items-body');
+    const row = document.createElement('tr');
+    row.className = 'line-item-row';
+    row.innerHTML = `
+      <td class="row-num" style="color:#94a3b8;font-weight:600;vertical-align:middle;"></td>
+      <td style="vertical-align:middle;">
+        <input type="text" class="item-desc-input" placeholder="e.g. Windscreen replacement">
+      </td>
+      <td style="vertical-align:middle;">
+        <select class="item-type-select" onchange="calcTotal()">
+          <option value="part" selected>Part</option>
+          <option value="labour">Labour</option>
+          <option value="other">Other</option>
+        </select>
+      </td>
+      <td class="right" style="vertical-align:middle;">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;">
+          <span style="color:#64748b;font-size:.8rem;">K</span>
+          <input type="number" class="amount-input line-amount"
+                 min="0" step="0.01" placeholder="0.00" oninput="calcTotal()">
+        </div>
+      </td>
+      <td style="vertical-align:middle;text-align:center;">
+        <button type="button" class="remove-row-btn" onclick="removeRow(this)" title="Remove">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </td>`;
+    tbody.appendChild(row);
+    renumberRows();
+    row.querySelector('.item-desc-input').focus();
+  }
+
+  function removeRow(btn) {
+    const rows = document.querySelectorAll('#line-items-body .line-item-row');
+    if (rows.length <= 1) return; // keep at least one row
+    btn.closest('tr').remove();
+    renumberRows();
+    calcTotal();
+  }
+
+  function prepareSubmit() {
+    // Serialise line items into JSON for the notes field
+    const items = [];
+    document.querySelectorAll('#line-items-body .line-item-row').forEach(row => {
+      const desc = row.querySelector('.item-desc-input')?.value.trim() || '';
+      const type = row.querySelector('.item-type-select')?.value || 'part';
+      const amt  = parseFloat(row.querySelector('.line-amount')?.value) || 0;
+      if (desc || amt > 0) {
+        items.push({ description: desc, type: type, amount: amt });
+      }
+    });
+
+    // Store in hidden field — backend will merge into garage_notes
+    document.getElementById('line_items_json').value = JSON.stringify(items);
+
+    // Prepend itemised breakdown to the notes field
+    const userNotes = document.getElementById('garage_notes_field').value.trim();
+    const lines = items.map((it, i) =>
+      `${String(i+1).padStart(2,'0')}. ${it.description} (${it.type}) — K ${it.amount.toFixed(2)}`
+    ).join('\n');
+    const breakdown = lines ? `ITEMISED BREAKDOWN:\n${lines}` : '';
+    document.getElementById('garage_notes_field').value =
+      breakdown + (breakdown && userNotes ? '\n\n' : '') + userNotes;
+
+    calcTotal();
+    return true;
+  }
+
+  // Initialise on load
+  renumberRows();
+  calcTotal();
+
+  // Recalc when type dropdowns change
+  document.getElementById('line-items-body').addEventListener('change', function(e) {
+    if (e.target.classList.contains('item-type-select')) calcTotal();
+  });
+</script>
+</body>
+</html>

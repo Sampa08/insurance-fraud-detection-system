@@ -1,0 +1,254 @@
+{% extends 'base_internal.html' %}
+{% block title %}Manage Garages — FraudGuard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .form-section-label {
+    font-size:.65rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--gray-600);
+    margin-bottom:.5rem; display:block;
+  }
+  .garage-rating-badge {
+    display:inline-flex; align-items:center; gap:.3rem;
+    background:#fefce8; color:#a16207;
+    border:1px solid #fde68a;
+    font-size:.72rem; font-weight:700;
+    padding:.25rem .65rem; border-radius:20px;
+  }
+  .garage-icon {
+    width:36px; height:36px; border-radius:10px;
+    background:linear-gradient(135deg,#10b981,#059669);
+    display:inline-flex; align-items:center; justify-content:center;
+    color:#fff; font-size:.85rem; flex-shrink:0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Administration</p>
+    <h1>Manage Garages</h1>
+    <p class="text-muted mb-0">Add garage partners and review entries used for claim recommendations.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:#dcfce7;color:#15803d;font-size:.82rem;font-weight:700;border:1.5px solid #bbf7d0;">
+    <i class="bi bi-building-fill"></i>
+    {{ garages|length }} garage{{ garages|length|pluralize }}
+  </div>
+</div>
+
+<div class="row g-4">
+
+  {% if request.GET.view != 'existing' %}
+  <!-- Add garage form -->
+  <div class="col-lg-7" id="add-garage">
+    <div class="card-modern" style="position:sticky;top:1.5rem;">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-2 mb-4 pb-3 border-bottom">
+          <div style="width:36px;height:36px;border-radius:10px;background:#dcfce7;display:flex;align-items:center;justify-content:center;">
+            <i class="bi bi-buildings-fill text-success"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Add New Garage</h5>
+            <p class="text-muted mb-0" style="font-size:.75rem;">Enter the garage details below</p>
+          </div>
+        </div>
+
+        <form method="post">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-modern mb-3" style="border-left-color:#ef4444;background:#fef2f2;color:#991b1b;">
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+
+          <span class="form-section-label">Identity</span>
+          <div class="mb-3">
+            <label class="form-label">Garage Name</label>
+            {{ form.name }}
+            {% if form.name.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.name.errors.0 }}</div>{% endif %}
+          </div>
+
+          <span class="form-section-label">Location</span>
+          <div class="mb-3">
+            <label class="form-label">Address</label>
+            {{ form.address }}
+            {% if form.address.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.address.errors.0 }}</div>{% endif %}
+            <div class="text-muted" style="font-size:.72rem;margin-top:.3rem;">
+              <i class="bi bi-info-circle me-1"></i>
+              Enter a street address, landmark, or area name. Coordinates will be resolved automatically.
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label class="form-label">City</label>
+              {{ form.city }}
+              {% if form.city.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.city.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-6">
+              <label class="form-label">Area <span class="text-muted fw-normal">(optional)</span></label>
+              {{ form.area }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Province</label>
+            {{ form.province }}
+            {% if form.province.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.province.errors.0 }}</div>{% endif %}
+          </div>
+
+          <span class="form-section-label">Details</span>
+          <div class="mb-3">
+            <label class="form-label">Specialties</label>
+            {{ form.specialties }}
+            {% if form.specialties.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.specialties.errors.0 }}</div>{% endif %}
+            <div class="text-muted" style="font-size:.72rem;margin-top:.25rem;">e.g. Mazda, Toyota, Honda, all makes</div>
+          </div>
+          <span class="form-section-label">Contact</span>
+          <div class="row g-3 mb-4">
+            <div class="col-6">
+              <label class="form-label">Rating</label>
+              {{ form.rating }}
+              {% if form.rating.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.rating.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-6">
+              <label class="form-label">Phone / Contact Info</label>
+              <div class="input-group">
+                <span class="input-group-text" style="font-weight:700;background:#f0fdf4;border-color:#d1fae5;color:#059669;">+260</span>
+                {{ form.contact_info }}
+              </div>
+              {% if form.contact_info.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.contact_info.errors.0 }}</div>{% endif %}
+              <div class="text-muted" style="font-size:.72rem;margin-top:.25rem;">
+                <i class="bi bi-info-circle me-1"></i>Enter number without country code, e.g. 97 123 4567
+              </div>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label">
+              Email Address
+              <span class="text-muted fw-normal">(for in-system quotation requests)</span>
+            </label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="text-danger" style="font-size:.78rem;margin-top:.25rem;">{{ form.email.errors.0 }}</div>{% endif %}
+            <div class="text-muted" style="font-size:.72rem;margin-top:.3rem;">
+              <i class="bi bi-shield-lock me-1 text-primary"></i>
+              Quotation requests will be sent directly through the system to this address — no need to leave the platform.
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary-custom w-100">
+            <i class="bi bi-plus-lg me-1"></i> Add Garage
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if request.GET.view == 'existing' %}
+  <!-- Garages table -->
+  <div class="col-12" id="registered-garages">
+    <div class="card-modern">
+      <div class="card-body p-0">
+        <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom">
+          <h5 class="fw-bold mb-0"><i class="bi bi-list-check text-primary me-2"></i>Registered Garages</h5>
+          <span class="badge-role badge-user" style="font-size:.7rem;">{{ garages|length }} total</span>
+        </div>
+
+        {% if garages %}
+        <div class="table-responsive">
+          <table class="table mb-0" style="min-width:480px;">
+            <thead>
+              <tr style="background:var(--gray-50);">
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Garage</th>
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Location</th>
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Contact</th>
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Rating</th>
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);">Added</th>
+                <th style="padding:.75rem 1.25rem;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-600);border-bottom:1px solid var(--gray-200);width:60px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for garage in garages %}
+              <tr style="border-bottom:1px solid var(--gray-100);transition:background .15s;" onmouseover="this.style.background='#f8fbff'" onmouseout="this.style.background=''">
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  <div class="d-flex align-items-center gap-3">
+                    <div class="garage-icon"><i class="bi bi-building"></i></div>
+                    <div>
+                      <div style="font-weight:700;font-size:.87rem;color:var(--gray-900);">{{ garage.name }}</div>
+                      {% if garage.specialties %}
+                        <div style="font-size:.72rem;color:var(--gray-600);">{{ garage.specialties|truncatechars:30 }}</div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </td>
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  <div style="font-size:.85rem;font-weight:600;color:var(--gray-800);">{{ garage.city }}{% if garage.area %} · {{ garage.area }}{% endif %}</div>
+                  <div style="font-size:.72rem;color:var(--gray-600);">{{ garage.province|default:"—" }}</div>
+                  {% if garage.latitude %}
+                    <div style="font-size:.68rem;color:var(--gray-400);margin-top:.15rem;">
+                      <i class="bi bi-geo-alt-fill" style="color:#10b981;"></i>
+                      {{ garage.latitude|floatformat:4 }}, {{ garage.longitude|floatformat:4 }}
+                    </div>
+                  {% else %}
+                    <div style="font-size:.68rem;color:#f59e0b;margin-top:.15rem;">
+                      <i class="bi bi-exclamation-circle me-1"></i>No coordinates
+                    </div>
+                  {% endif %}
+                </td>
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  {% if garage.contact_info %}
+                  <div style="font-size:.82rem;color:var(--gray-700);"><i class="bi bi-telephone me-1 text-muted"></i>{{ garage.contact_info }}</div>
+                  {% endif %}
+                  {% if garage.email %}
+                  <div style="font-size:.78rem;margin-top:.2rem;">
+                    <i class="bi bi-envelope-fill me-1" style="color:#2563eb;"></i>
+                    <span style="color:#2563eb;">{{ garage.email }}</span>
+                  </div>
+                  {% else %}
+                  <div style="font-size:.72rem;color:#f59e0b;margin-top:.2rem;">
+                    <i class="bi bi-exclamation-circle me-1"></i>No email — quotation requests unavailable
+                  </div>
+                  {% endif %}
+                </td>
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  <span class="garage-rating-badge">
+                    <i class="bi bi-star-fill" style="font-size:.65rem;"></i>{{ garage.rating }}
+                  </span>
+                </td>
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  <span style="font-size:.78rem;color:var(--gray-600);">{{ garage.created_at|date:"M d, Y" }}</span>
+                </td>
+                <td style="padding:.9rem 1.25rem;vertical-align:middle;">
+                  <form method="post" onsubmit="return confirm('Delete &quot;{{ garage.name }}&quot;? This cannot be undone.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="garage_id" value="{{ garage.id }}">
+                    <button type="submit" class="btn btn-sm" style="border:none;background:none;color:#ef4444;padding:.25rem;font-size:1rem;transition:all .2s;border-radius:6px;" title="Delete garage"
+                      onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background=''">
+                      <i class="bi bi-trash3"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 px-4">
+          <div style="width:52px;height:52px;border-radius:14px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;">
+            <i class="bi bi-building" style="font-size:1.4rem;color:var(--gray-300);"></i>
+          </div>
+          <h6 class="fw-bold mb-1">No garages yet</h6>
+          <p class="text-muted small mb-0">Add your first garage using the form on the left.</p>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

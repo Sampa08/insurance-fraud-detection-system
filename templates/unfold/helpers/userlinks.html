@@ -1,0 +1,41 @@
+{% load i18n static unfold %}
+
+<div class="flex flex-row gap-4 items-center ml-auto">
+    {% if environment %}
+        {% include "unfold/helpers/label.html" with text=environment.0 type=environment.1 %}
+    {% endif %}
+
+    {% action_list %}
+
+    {% if nav_global_side %}
+        {{ nav_global_side }}
+    {% endif %}
+
+    <div class="flex flex-row gap-3 items-center" style="margin-left: 1rem;">
+        {# Theme toggle inside the system #}
+        {% include "unfold/helpers/theme_switch_dropdown.html" %}
+
+        <div class="flex flex-col select-none min-w-0 text-right">
+            <div class="font-semibold text-sm tracking-tight truncate">
+                {{ user.get_full_name|default:user.get_username }}
+            </div>
+            {% if user.email %}
+                <div class="text-xs truncate" style="color: #6b7280;">
+                    {{ user.email }}
+                </div>
+            {% endif %}
+        </div>
+        
+        <div style="width: 36px; height: 36px; border-radius: 50%; background: #e5e7eb; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #374151;">
+            {{ user.get_full_name.0|default:user.get_username.0|upper }}
+        </div>
+        
+        <form method="post" action="{% url 'admin:logout' %}" class="ml-2">
+            {% csrf_token %}
+            <button type="submit" class="material-symbols-outlined hover:text-red-600 transition-colors" title="Log out">
+                logout
+            </button>
+        </form>
+    </div>
+</div>
+

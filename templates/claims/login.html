@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Login - Insurance Fraud Detection System{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Hide sidebar for login page and center the form */
+.sidebar, .top-header, footer {
+    display: none !important;
+}
+.main-wrapper {
+    margin-left: 0 !important;
+}
+.login-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+.login-card {
+    max-width: 900px;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.login-hero {
+    background: linear-gradient(90deg, var(--primary-color) 0%, #0b5ed7 100%);
+    color: white;
+    padding: 3rem;
+}
+.login-form {
+    padding: 2.5rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-page">
+    <div class="card login-card overflow-hidden d-flex flex-row shadow-lg">
+        <div class="login-hero d-none d-md-flex flex-column justify-content-center align-items-start col-md-6">
+            <h2 class="fw-bold">Welcome Back</h2>
+            <p class="small opacity-75">Secure staff login to access the Insurance Fraud Detection Dashboard.</p>
+            <div class="mt-4">
+                <i class="bi bi-shield-check" style="font-size:4rem; color:rgba(255,255,255,0.9)"></i>
+            </div>
+        </div>
+        <div class="login-form col-md-6 bg-white">
+            <h4 class="mb-3">Sign in to your account</h4>
+            <form method="post" action="">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-control" placeholder="you@example.com" required autofocus>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <div class="d-grid mb-3">
+                    <button class="btn btn-primary btn-lg" type="submit">Sign In</button>
+                </div>
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+                <div class="text-muted small">Need an account? Ask an administrator to create one.</div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

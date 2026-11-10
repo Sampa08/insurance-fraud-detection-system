@@ -1,0 +1,1065 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Prevent all browsers from caching internal portal pages -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>{% block title %}Employee Portal | Insurance Fraud Detection{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sidebar-w: 270px;
+      --sidebar-w-collapsed: 0px;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #3b82f6;
+      --accent: #06d6a0;
+      --gray-50: #f8fafc;
+      --gray-100: #f1f5f9;
+      --gray-200: #e2e8f0;
+      --gray-300: #cbd5e1;
+      --gray-600: #64748b;
+      --gray-700: #334155;
+      --gray-800: #1e293b;
+      --gray-900: #0f172a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-900);
+    }
+
+    /* ─── Layout ─── */
+    .internal-layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ─── Sidebar ─── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 100;
+      transition: transform .3s cubic-bezier(.4,0,.2,1);
+    }
+    .sidebar-brand {
+      padding: 1.5rem 1.5rem .75rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -.02em;
+    }
+    .sidebar-brand .brand-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--primary-light), var(--accent));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .sidebar-subtitle {
+      padding: 0 1.5rem 1rem;
+      font-size: .75rem;
+      color: rgba(255,255,255,.45);
+      letter-spacing: .02em;
+      line-height: 1.4;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .sidebar-user {
+      padding: 1rem 1.5rem;
+      margin: 0 .75rem;
+      background: rgba(255,255,255,.05);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.08);
+    }
+    .sidebar-user .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: .85rem;
+      flex-shrink: 0;
+    }
+    .sidebar-user .name { font-weight: 600; font-size: .85rem; color: rgba(255,255,255,.9); }
+    .sidebar-user .email { font-size: .72rem; color: rgba(255,255,255,.45); }
+    .sidebar-nav {
+      padding: 1rem .75rem;
+      display: flex;
+      flex-direction: column;
+      gap: .2rem;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .sidebar-nav a {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: .7rem .85rem;
+      border-radius: 10px;
+      color: rgba(255,255,255,.65);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: .88rem;
+      transition: all .2s ease;
+    }
+    .sidebar-nav a i { font-size: 1.1rem; width: 20px; text-align: center; flex-shrink: 0; }
+    .sidebar-nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+    /* ─── Sidebar active indicator ─── */
+    .sidebar-nav a.active {
+      background: linear-gradient(90deg, rgba(59,130,246,.25) 0%, rgba(59,130,246,.08) 100%);
+      color: #93c5fd;
+      font-weight: 600;
+      border-left: 3px solid #3b82f6;
+      padding-left: calc(.85rem - 3px);
+    }
+    .sidebar-nav a:hover:not(.active) { background: rgba(255,255,255,.07); color: #e2e8f0; }
+    .sidebar-nav a i { transition: transform .2s ease; }
+    .sidebar-nav a:hover i { transform: translateX(2px); }
+
+    /* ─── Sidebar dropdown (sub-nav) ─── */
+    .sidebar-nav .nav-dropdown-toggle {
+      display: flex; align-items: center; gap: .75rem;
+      padding: .7rem .85rem; border-radius: 10px;
+      color: rgba(255,255,255,.65); text-decoration: none;
+      font-weight: 500; font-size: .88rem; transition: all .2s ease;
+      cursor: pointer; width: 100%; background: none; border: none;
+      text-align: left;
+    }
+    .sidebar-nav .nav-dropdown-toggle i { font-size: 1.1rem; width: 20px; text-align: center; flex-shrink: 0; }
+    .sidebar-nav .nav-dropdown-toggle:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .sidebar-nav .nav-dropdown-toggle.active { background: linear-gradient(90deg,rgba(59,130,246,.25) 0%,rgba(59,130,246,.08) 100%); color: #93c5fd; border-left: 3px solid #3b82f6; padding-left: calc(.85rem - 3px); }
+    .sidebar-nav .nav-dropdown-toggle .chevron { margin-left: auto; font-size: .7rem; transition: transform .25s; }
+    .sidebar-nav .nav-dropdown-toggle.open .chevron { transform: rotate(90deg); }
+    .sidebar-nav .nav-sub {
+      list-style: none; padding: .2rem 0 .2rem 2.2rem; margin: 0; overflow: hidden;
+      max-height: 0; transition: max-height .25s ease;
+    }
+    .sidebar-nav .nav-sub.open { max-height: 200px; }
+    .sidebar-nav .nav-sub a {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .45rem .75rem; border-radius: 8px;
+      color: rgba(255,255,255,.55); text-decoration: none;
+      font-size: .82rem; font-weight: 500; transition: all .2s;
+    }
+    .sidebar-nav .nav-sub a:hover { background: rgba(255,255,255,.07); color: #e2e8f0; }
+    .sidebar-nav .nav-sub a.active { color: #93c5fd; font-weight: 600; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      border-radius: 14px;
+      padding: .75rem 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .topbar-left { display: flex; align-items: center; gap: .75rem; }
+    .topbar-right { display: flex; align-items: center; gap: .75rem; }
+    .topbar-search {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .topbar-search input {
+      border: 1.5px solid var(--gray-200);
+      border-radius: 10px;
+      padding: .45rem 2rem .45rem 2.25rem;
+      font-size: .85rem;
+      width: 220px;
+      background: var(--gray-50);
+      color: var(--gray-900);
+      font-family: inherit;
+      transition: all .2s;
+    }
+    .topbar-search input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+      background: #fff;
+      width: 260px;
+    }
+    .topbar-search .search-icon {
+      position: absolute;
+      left: .75rem;
+      color: var(--gray-600);
+      font-size: .9rem;
+      pointer-events: none;
+    }
+    .topbar-icon-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gray-200);
+      background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--gray-600);
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+      text-decoration: none;
+    }
+    .topbar-icon-btn:hover { border-color: var(--primary); color: var(--primary); background: #f0f6ff; }
+    .topbar-icon-btn .notif-dot {
+      position: absolute; top: 6px; right: 6px;
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #ef4444; border: 1.5px solid #fff;
+    }
+    .topbar-breadcrumb { font-size: .82rem; color: var(--gray-600); }
+    .topbar-breadcrumb span { color: var(--gray-900); font-weight: 600; }
+    .topbar-avatar {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary-light), var(--primary-dark));
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: .82rem;
+      cursor: pointer;
+    }
+
+    /* ─── Content area ─── */
+    .content-area {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      padding: 1.5rem 2rem 2rem;
+      min-height: 100vh;
+      background: var(--gray-50);
+      transition: margin-left .3s cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ─── Stat cards — gradient variant ─── */
+    .stat-card-gradient {
+      border-radius: 16px;
+      padding: 1.5rem;
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,.12);
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .stat-card-gradient:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.16); }
+    .stat-card-gradient::after {
+      content: '';
+      position: absolute;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.08);
+      right: -30px; bottom: -30px;
+    }
+    .stat-card-gradient .scard-icon {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: rgba(255,255,255,.2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; margin-bottom: .85rem;
+    }
+    .stat-card-gradient .scard-label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+    .stat-card-gradient .scard-value { font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin: .25rem 0 .15rem; }
+    .stat-card-gradient .scard-sub { font-size: .78rem; opacity: .75; }
+
+    /* ─── Quick action buttons ─── */
+    .action-btn {
+      display: flex; align-items: center; gap: 1rem;
+      padding: .9rem 1.25rem;
+      border-radius: 12px;
+      border: 1.5px solid var(--gray-200);
+      background: #fff;
+      text-decoration: none;
+      color: var(--gray-800);
+      transition: all .2s ease;
+    }
+    .action-btn:hover {
+      border-color: var(--primary);
+      background: #f0f6ff;
+      color: var(--gray-900);
+      transform: translateX(4px);
+    }
+    .action-btn .action-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem; flex-shrink: 0;
+    }
+    .action-btn .action-text strong { font-size: .9rem; font-weight: 700; display: block; }
+    .action-btn .action-text small { font-size: .78rem; color: var(--gray-600); }
+
+    /* ─── Status badges ─── */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .35rem;
+      font-size: .72rem; font-weight: 700;
+      padding: .3rem .75rem;
+      border-radius: 20px;
+      text-transform: uppercase; letter-spacing: .03em;
+    }
+    .status-pill::before { content:''; width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+    .status-pending { background:#fef9c3; color:#854d0e; }
+    .status-pending::before { background:#eab308; }
+    .status-approved { background:#dcfce7; color:#166534; }
+    .status-approved::before { background:#22c55e; }
+    .status-rejected { background:#fee2e2; color:#991b1b; }
+    .status-rejected::before { background:#ef4444; }
+    .status-under_review { background:#e0f2fe; color:#0c4a6e; }
+    .status-under_review::before { background:#0ea5e9; }
+
+    /* ─── Page header ─── */
+    .page-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      margin-bottom: 1.75rem; gap: 1rem;
+    }
+    .page-header h1 { font-size: 1.55rem; font-weight: 800; color: var(--gray-900); margin: 0; }
+    .page-header p { font-size: .85rem; color: var(--gray-600); margin: .2rem 0 0; }
+
+    /* ─── Legacy page header classes ─── */
+    .content-header, .page-title {
+      margin-bottom: 1.75rem;
+    }
+    .content-header h1, .page-title h1 {
+      font-size: 1.55rem; font-weight: 800; color: var(--gray-900);
+    }
+    .content-header p, .page-title p {
+      font-size: .85rem; color: var(--gray-600); margin: .2rem 0 0;
+    }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .content-area { margin-left: 0 !important; padding: 1rem; }
+      .sidebar-overlay.show { display: block; }
+      .topbar-search input { width: 140px; }
+      .topbar-search input:focus { width: 160px; }
+    }
+    @media (min-width: 769px) {
+      .sidebar.collapsed { transform: translateX(-100%); }
+      .content-area.expanded { margin-left: 0 !important; }
+    }
+
+    /* ─── Mobile Top Header Bar ─── */
+    .mobile-top-bar {
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: .65rem 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      box-shadow: 0 2px 12px rgba(0,0,0,.2);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      margin: -1rem -1rem 1rem -1rem;
+    }
+    .btn-mobile-menu {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      border: 1px solid rgba(255,255,255,.2);
+      color: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(37,99,235,.35);
+      transition: all .2s ease;
+      flex-shrink: 0;
+    }
+    .btn-mobile-menu:hover, .btn-mobile-menu:active {
+      background: var(--primary-dark);
+      box-shadow: 0 4px 14px rgba(37,99,235,.5);
+    }
+    .mobile-brand .brand-icon {
+      width: 30px;
+      height: 30px;
+      background: linear-gradient(135deg, var(--primary-light), var(--accent));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .95rem;
+    }
+
+    /* ─── Sidebar Toggle Button (Inside Sidebar Brand Header) ─── */
+    .sidebar-toggle-btn {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .sidebar-toggle-btn:hover {
+      background: rgba(255,255,255,0.25);
+      transform: scale(1.05);
+    }
+
+    /* ─── Topbar Brand Toggle Button (When Sidebar is Collapsed) ─── */
+    .topbar-brand-toggle-btn {
+      background: var(--gray-50);
+      border: 1.5px solid var(--gray-200);
+      color: var(--gray-900);
+      padding: 0.4rem 0.75rem;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .topbar-brand-toggle-btn:hover {
+      border-color: var(--primary);
+      background: #f0f6ff;
+      color: var(--primary);
+    }
+    .topbar-brand-toggle-btn .hamburger-icon {
+      font-size: 1.2rem;
+      color: var(--primary);
+    }
+    .topbar-brand-toggle-btn .brand-mini-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--primary-light), var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.75rem;
+    }
+
+    /* ─── Sidebar nav labels + footer ─── */
+    .sidebar-nav .nav-label {
+      font-size: .65rem; text-transform: uppercase; letter-spacing: .08em;
+      color: rgba(255,255,255,.3); padding: 1rem .85rem .3rem; font-weight: 600;
+    }
+    .sidebar-footer {
+      padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,.06);
+      font-size: .68rem; color: rgba(255,255,255,.3);
+    }
+
+    /* ─── Mobile overlay ─── */
+    .sidebar-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.4); z-index: 99;
+    }
+    .sidebar-overlay.show { display: block; }
+
+    /* ─── Cards ─── */
+    .card-modern {
+      background: #fff; border: 1px solid var(--gray-200);
+      border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+      transition: box-shadow .25s ease, transform .25s ease;
+    }
+    .card-modern:hover { box-shadow: 0 8px 25px rgba(0,0,0,.08); }
+    .card-modern .card-body { padding: 1.5rem; }
+
+    /* ─── Plain stat card (white bg) ─── */
+    .stat-card {
+      border-radius: 14px; padding: 1.5rem; background: #fff;
+      border: 1px solid var(--gray-200); box-shadow: 0 1px 3px rgba(0,0,0,.04);
+      transition: all .25s ease; position: relative; overflow: hidden;
+    }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(0,0,0,.08); }
+    .stat-card .stat-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; margin-bottom: 1rem;
+    }
+    .stat-card .stat-label { font-size: .78rem; font-weight: 600; color: var(--gray-600); text-transform: uppercase; letter-spacing: .04em; }
+    .stat-card .stat-value { font-size: 2rem; font-weight: 800; color: var(--gray-900); line-height: 1.2; }
+    .stat-card .stat-desc { font-size: .78rem; color: var(--gray-600); margin-top: .25rem; }
+
+    /* ─── Tables ─── */
+    .table-modern { margin: 0; }
+    .table-modern thead th {
+      background: var(--gray-50); font-size: .72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em; color: var(--gray-600);
+      border-bottom: 1px solid var(--gray-200); padding: .75rem 1rem;
+    }
+    .table-modern tbody td {
+      padding: .8rem 1rem; font-size: .88rem;
+      border-bottom: 1px solid var(--gray-100); vertical-align: middle;
+    }
+    .table-modern tbody tr:last-child td { border-bottom: none; }
+    .table-modern tbody tr:hover { background: var(--gray-50); }
+
+    /* ─── Role badges ─── */
+    .badge-role {
+      font-size: .72rem; font-weight: 600;
+      padding: .25rem .7rem; border-radius: 20px;
+    }
+    .badge-superuser { background: #fef3c7; color: #92400e; }
+    .badge-staff     { background: #dbeafe; color: #1e40af; }
+    .badge-user      { background: var(--gray-100); color: var(--gray-700); }
+
+    /* ─── Form controls ─── */
+    .form-control, .form-select {
+      border-radius: 10px; border: 1.5px solid var(--gray-200);
+      padding: .65rem 1rem; font-size: .9rem;
+      transition: all .2s ease; font-family: inherit;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+    }
+    .form-label { font-weight: 600; font-size: .82rem; color: var(--gray-700); margin-bottom: .35rem; }
+
+    /* ─── Buttons ─── */
+    .btn-primary-custom {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      border: none; color: #fff; font-weight: 600;
+      padding: .65rem 1.5rem; border-radius: 10px;
+      transition: all .25s ease; box-shadow: 0 4px 12px rgba(37,99,235,.25);
+    }
+    .btn-primary-custom:hover {
+      transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37,99,235,.35); color: #fff;
+    }
+    .btn-outline-custom {
+      border: 1.5px solid var(--gray-200); background: #fff;
+      color: var(--gray-700); font-weight: 600;
+      padding: .65rem 1.5rem; border-radius: 10px; transition: all .2s ease;
+    }
+    .btn-outline-custom:hover { border-color: var(--primary); color: var(--primary); background: #f0f6ff; }
+    .btn-sm-custom { font-size: .78rem; padding: .35rem .8rem; border-radius: 8px; font-weight: 600; }
+
+    /* ─── Lift plain Bootstrap cards to match design system ─── */
+    .card {
+      border: 1px solid var(--gray-200) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05) !important;
+    }
+    .card-header {
+      background: var(--gray-50) !important;
+      border-bottom: 1px solid var(--gray-200) !important;
+      border-radius: 14px 14px 0 0 !important;
+      padding: .9rem 1.25rem !important;
+      font-weight: 700;
+    }
+    /* Keep coloured card headers (e.g. bg-primary) as-is */
+    .card-header[class*="bg-"] {
+      background: unset !important;
+    }
+    .card-header.bg-primary { background: linear-gradient(135deg,var(--primary),var(--primary-dark)) !important; }
+
+    /* ─── Alerts ─── */
+    .alert-modern {
+      border: none; border-radius: 12px; border-left: 4px solid;
+      padding: .85rem 1.25rem; font-size: .88rem;
+    }
+    @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+    .alert { border: none; border-radius: 10px; border-left: 4px solid; animation: slideDown .3s ease; }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <!-- Sidebar Overlay (mobile) -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="internal-layout">
+    <!-- ─── Sidebar ─── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="sidebar-toggle-btn" id="sidebarBrandToggle" title="Toggle Navigation Sidebar" aria-label="Toggle menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="brand-icon"><i class="bi bi-shield-fill-check"></i></div>
+          <span>FraudGuard</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white d-md-none me-1" id="sidebarCloseBtn" aria-label="Close sidebar"></button>
+      </div>
+      <div class="sidebar-subtitle">Employee Portal — internal case management</div>
+
+      <div class="sidebar-user d-flex align-items-center gap-3">
+        <div class="avatar">{{ request.user.first_name|default:request.user.username|first|upper }}</div>
+        <div class="min-width-0">
+          <div class="name text-truncate">{{ request.user.first_name|default:request.user.username }}</div>
+          <div class="email text-truncate">{{ request.user.email }}</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        {% if request.user.is_superuser %}
+        <a href="{% url 'internal_admin_home' %}" class="{% if request.resolver_match.url_name == 'internal_admin_home' %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        {% else %}
+        <a href="{% url 'internal_home' %}" class="{% if request.resolver_match.url_name == 'internal_home' %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        {% endif %}
+        <a href="{% url 'internal_claim_list' %}" class="{% if request.resolver_match.url_name == 'internal_claim_list' %}active{% endif %}">
+          <i class="bi bi-file-earmark-text-fill"></i> All Claims
+        </a>
+
+        {% if request.user.is_superuser %}
+        <!-- Manage Users dropdown -->
+        <div>
+          <button class="nav-dropdown-toggle {% if request.resolver_match.url_name == 'internal_admin_users' %}active open{% endif %}"
+                  onclick="toggleNavDropdown(this)">
+            <i class="bi bi-people-fill"></i> Manage Users
+            <i class="bi bi-chevron-right chevron"></i>
+          </button>
+          <ul class="nav-sub {% if request.resolver_match.url_name == 'internal_admin_users' %}open{% endif %}">
+            <li>
+              <a href="{% url 'internal_admin_users' %}?view=create"
+                 class="{% if request.resolver_match.url_name == 'internal_admin_users' and request.GET.view == 'create' or request.resolver_match.url_name == 'internal_admin_users' and not request.GET.view %}active{% endif %}">
+                <i class="bi bi-person-plus"></i> Create New User
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'internal_admin_users' %}?view=existing"
+                 class="{% if request.resolver_match.url_name == 'internal_admin_users' and request.GET.view == 'existing' %}active{% endif %}">
+                <i class="bi bi-people"></i> Existing Users
+              </a>
+            </li>
+          </ul>
+        </div>
+        <!-- Reports -->
+        <a href="{% url 'internal_reports' %}" class="{% if request.resolver_match.url_name == 'internal_reports' %}active{% endif %}">
+          <i class="bi bi-bar-chart-line-fill"></i> Reports
+        </a>
+        <!-- Manage Garages dropdown -->
+        <div>
+          <button class="nav-dropdown-toggle {% if request.resolver_match.url_name == 'internal_admin_garages' %}active open{% endif %}"
+                  onclick="toggleNavDropdown(this)">
+            <i class="bi bi-building-fill"></i> Manage Garages
+            <i class="bi bi-chevron-right chevron"></i>
+          </button>
+          <ul class="nav-sub {% if request.resolver_match.url_name == 'internal_admin_garages' %}open{% endif %}">
+            <li>
+              <a href="{% url 'internal_admin_garages' %}?view=create#add-garage"
+                 class="{% if request.resolver_match.url_name == 'internal_admin_garages' and request.GET.view == 'create' or request.resolver_match.url_name == 'internal_admin_garages' and not request.GET.view %}active{% endif %}">
+                <i class="bi bi-building-add"></i> Add New Garage
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'internal_admin_garages' %}?view=existing#registered-garages"
+                 class="{% if request.resolver_match.url_name == 'internal_admin_garages' and request.GET.view == 'existing' %}active{% endif %}">
+                <i class="bi bi-buildings"></i> Registered Garages
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Part Pricing dropdown -->
+        <div>
+          <button class="nav-dropdown-toggle {% if request.resolver_match.url_name == 'internal_part_pricing' %}active open{% endif %}"
+                  onclick="toggleNavDropdown(this)">
+            <i class="bi bi-cpu-fill"></i> Part Pricing
+            <i class="bi bi-chevron-right chevron"></i>
+          </button>
+          <ul class="nav-sub {% if request.resolver_match.url_name == 'internal_part_pricing' %}open{% endif %}">
+            <li>
+              <a href="{% url 'internal_part_pricing' %}?view=create#add-part-price"
+                 class="{% if request.resolver_match.url_name == 'internal_part_pricing' and request.GET.view == 'create' or request.resolver_match.url_name == 'internal_part_pricing' and not request.GET.view %}active{% endif %}">
+                <i class="bi bi-plus-circle"></i> Add Part Price
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'internal_part_pricing' %}?view=existing#existing-parts"
+                 class="{% if request.resolver_match.url_name == 'internal_part_pricing' and request.GET.view == 'existing' %}active{% endif %}">
+                <i class="bi bi-list-check"></i> Existing Parts
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <a href="{% url 'internal_admin_submission_config' %}"
+           class="{% if request.resolver_match.url_name == 'internal_admin_submission_config' %}active{% endif %}">
+          <i class="bi bi-calendar2-range-fill"></i> Submission Config
+        </a>
+        {% endif %}
+
+        <a href="{% url 'internal_settings' %}" class="{% if request.resolver_match.url_name == 'internal_settings' %}active{% endif %}">
+          <i class="bi bi-gear-fill"></i> Settings
+        </a>
+        <form method="post" action="{% url 'logout' %}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="sidebar-logout-btn d-flex align-items-center gap-3" style="width:100%;background:none;border:none;padding:.7rem .85rem;border-radius:10px;color:rgba(255,255,255,.65);font-weight:500;font-size:.88rem;cursor:pointer;text-align:left;transition:all .2s ease;">
+            <i class="bi bi-box-arrow-right" style="font-size:1.1rem;width:20px;text-align:center;flex-shrink:0;"></i> Logout
+          </button>
+        </form>
+      </nav>
+
+      <div class="sidebar-footer">&copy; {% now "Y" %} Fraud Detection System</div>
+    </aside>
+
+    <!-- ─── Content ─── -->
+    <div class="content-area">
+      <!-- ─── Mobile Header Bar (Sticky at top edge on mobile) ─── -->
+      <div class="mobile-top-bar d-flex d-md-none align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2" id="mobileBrandGroup" style="cursor:pointer;">
+          <button type="button" class="btn-mobile-menu" id="mobileSidebarToggle" aria-label="Open Navigation Menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="mobile-brand d-flex align-items-center gap-2">
+            <div class="brand-icon"><i class="bi bi-shield-fill-check"></i></div>
+            <span style="font-weight:800;font-size:1.05rem;letter-spacing:-.01em;">FraudGuard</span>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a href="{% url 'internal_claim_list' %}" class="btn-outline-custom p-2 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.15);color:#fff;" title="Claims">
+            <i class="bi bi-file-earmark-text" style="font-size:.9rem;"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- ─── Topbar ─── -->
+      <div class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="topbar-brand-toggle-btn d-flex align-items-center gap-2" id="sidebarToggle" title="Toggle Navigation Menu" aria-label="Toggle menu">
+            <i class="bi bi-list hamburger-icon"></i>
+            <div class="brand-mini-icon"><i class="bi bi-shield-fill-check"></i></div>
+            <span class="fw-bold">FraudGuard</span>
+          </button>
+          <div class="topbar-search">
+            <form method="get" action="{% url 'internal_claim_list' %}" style="display:flex;align-items:center;gap:.4rem;">
+              <div style="position:relative;display:flex;align-items:center;">
+                <i class="bi bi-search search-icon"></i>
+                <input type="text" name="q" placeholder="Search claims…" id="topbarSearch"
+                       value="{{ request.GET.q|default:'' }}"
+                       autocomplete="off">
+                {% if request.GET.q %}
+                <a href="{% url 'internal_claim_list' %}" title="Clear search"
+                   style="position:absolute;right:.6rem;color:var(--gray-600);font-size:.85rem;text-decoration:none;line-height:1;display:flex;align-items:center;">
+                  <i class="bi bi-x-lg"></i>
+                </a>
+                {% endif %}
+              </div>
+              <button type="submit" class="topbar-icon-btn" title="Search" style="flex-shrink:0;">
+                <i class="bi bi-search" style="font-size:.85rem;"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a href="{% url 'internal_claim_list' %}" class="topbar-icon-btn" title="Claims">
+            <i class="bi bi-file-earmark-text" style="font-size:.95rem;"></i>
+          </a>
+          <div class="dropdown">
+            <button class="topbar-icon-btn dropdown-toggle" title="Notifications"
+                    id="notifBellBtn"
+                    data-bs-toggle="dropdown" aria-expanded="false"
+                    style="border:1.5px solid var(--gray-200);position:relative;">
+              <i class="bi bi-bell" style="font-size:.95rem;"></i>
+              {% if unread_notifications %}
+              <span id="notifBadge" style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:700;min-width:17px;height:17px;border-radius:20px;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid #fff;line-height:1;">
+                {{ unread_notifications }}
+              </span>
+              {% else %}
+              <span id="notifBadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:700;min-width:17px;height:17px;border-radius:20px;align-items:center;justify-content:center;padding:0 3px;border:2px solid #fff;line-height:1;"></span>
+              {% endif %}
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow" style="border-radius:14px;border:1px solid var(--gray-200);padding:.4rem;min-width:320px;max-height:420px;overflow-y:auto;">
+              <li class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom mb-1">
+                <span id="notifTitle" style="font-weight:700;font-size:.88rem;color:var(--gray-900);">
+                  Notifications
+                  {% if unread_notifications %}
+                  <span class="badge rounded-pill ms-1" style="background:#dbeafe;color:#1e40af;font-size:.7rem;">{{ unread_notifications }} new</span>
+                  {% endif %}
+                </span>
+                <form id="markAllForm" method="post" action="{% url 'mark_all_notifications_read' %}" class="m-0" {% if not unread_notifications %}style="display:none;"{% endif %}>
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <button type="submit" class="btn btn-link p-0" style="font-size:.75rem;color:var(--primary);text-decoration:none;font-weight:600;">Mark all read</button>
+                </form>
+              </li>
+              <ul id="notifDropdownList" style="list-style:none;padding:0;margin:0;">
+              {% if admin_notifications %}
+                {% for notif in admin_notifications %}
+                <li>
+                  <a href="{% url 'mark_notification_read' notif.pk %}"
+                     class="dropdown-item rounded-2 d-flex align-items-start gap-2 py-2"
+                     style="font-size:.83rem;{% if not notif.is_read %}background:#f0f6ff;{% endif %}">
+                    <span style="margin-top:.15rem;flex-shrink:0;">
+                      {% if notif.notification_type == 'new_claim' %}
+                        <i class="bi bi-file-earmark-plus-fill text-primary"></i>
+                      {% elif notif.notification_type == 'claim_approved' %}
+                        <i class="bi bi-check-circle-fill text-success"></i>
+                      {% elif notif.notification_type == 'claim_rejected' %}
+                        <i class="bi bi-x-circle-fill text-danger"></i>
+                      {% else %}
+                        <i class="bi bi-bell-fill text-warning"></i>
+                      {% endif %}
+                    </span>
+                    <div class="flex-grow-1 min-width-0">
+                      <div class="fw-semibold text-truncate" style="color:var(--gray-900);">{{ notif.title }}</div>
+                      <div class="text-muted text-truncate" style="font-size:.77rem;">{{ notif.message|truncatechars:60 }}</div>
+                      <div style="font-size:.7rem;color:var(--gray-300);margin-top:.15rem;">{{ notif.created_at|timesince }} ago</div>
+                    </div>
+                    {% if not notif.is_read %}
+                    <span style="width:7px;height:7px;border-radius:50%;background:#3b82f6;flex-shrink:0;margin-top:.4rem;"></span>
+                    {% endif %}
+                  </a>
+                </li>
+                {% endfor %}
+              {% else %}
+                <li class="text-center py-4 text-muted" style="font-size:.85rem;">
+                  <i class="bi bi-bell-slash d-block mb-2" style="font-size:1.5rem;"></i>
+                  No notifications yet
+                </li>
+              {% endif %}
+              </ul>
+            </ul>
+          </div>
+          <div class="dropdown">
+            <div class="topbar-avatar dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" style="user-select:none;">
+              {{ request.user.first_name|default:request.user.username|first|upper }}
+            </div>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="border-radius:12px;border:1px solid var(--gray-200);padding:.4rem;min-width:180px;">
+              <li class="px-3 py-2 border-bottom mb-1">
+                <div style="font-weight:700;font-size:.85rem;color:var(--gray-900);">{{ request.user.first_name|default:request.user.username }}</div>
+                <div style="font-size:.72rem;color:var(--gray-600);">{{ request.user.email }}</div>
+              </li>
+              <li><a class="dropdown-item rounded-2" href="{% url 'internal_settings' %}" style="font-size:.85rem;"><i class="bi bi-gear me-2 text-muted"></i>Settings</a></li>
+              <li>
+                <form method="post" action="{% url 'logout' %}" style="margin:0;">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <button type="submit" class="dropdown-item rounded-2 text-danger" style="font-size:.85rem;background:none;border:none;width:100%;text-align:left;cursor:pointer;">
+                    <i class="bi bi-box-arrow-right me-2"></i>Logout
+                  </button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %} me-1"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (function() {
+      const sidebar = document.getElementById('sidebar');
+      const toggle = document.getElementById('sidebarToggle');
+      const mobileToggle = document.getElementById('mobileSidebarToggle');
+      const mobileBrandGroup = document.getElementById('mobileBrandGroup');
+      const sidebarBrandToggle = document.getElementById('sidebarBrandToggle');
+      const closeBtn = document.getElementById('sidebarCloseBtn');
+      const overlay = document.getElementById('sidebarOverlay');
+      const contentArea = document.querySelector('.content-area');
+
+      function openMobile() {
+        if (sidebar) sidebar.classList.add('open');
+        if (overlay) overlay.classList.add('show');
+      }
+
+      function closeMobile() {
+        if (sidebar) sidebar.classList.remove('open');
+        if (overlay) overlay.classList.remove('show');
+      }
+
+      function toggleSidebar() {
+        if (window.innerWidth <= 768) {
+          if (sidebar && sidebar.classList.contains('open')) {
+            closeMobile();
+          } else {
+            openMobile();
+          }
+        } else {
+          if (sidebar) sidebar.classList.toggle('collapsed');
+          if (contentArea) contentArea.classList.toggle('expanded');
+        }
+      }
+
+      if (toggle) toggle.addEventListener('click', toggleSidebar);
+      if (mobileToggle) mobileToggle.addEventListener('click', toggleSidebar);
+      if (mobileBrandGroup) mobileBrandGroup.addEventListener('click', toggleSidebar);
+      if (sidebarBrandToggle) sidebarBrandToggle.addEventListener('click', toggleSidebar);
+      if (closeBtn) closeBtn.addEventListener('click', closeMobile);
+      if (overlay) overlay.addEventListener('click', closeMobile);
+
+      window.addEventListener('resize', function() {
+        if (window.innerWidth > 768) closeMobile();
+      });
+    })();
+
+    // Sidebar nav dropdown toggle
+    function toggleNavDropdown(btn) {
+      const sub = btn.nextElementSibling;
+      const isOpen = btn.classList.contains('open');
+      btn.classList.toggle('open', !isOpen);
+      sub.classList.toggle('open', !isOpen);
+    }
+
+    // ── Real-time notification polling ────────────────────────────────────
+    (function () {
+      const POLL_INTERVAL = 30000; // 30 seconds
+      const API_URL = '/claims/notifications/api/';
+      let lastUnread = {{ unread_notifications|default:0 }};
+
+      function buildDropdownItem(n) {
+        const bgStyle = n.is_read ? '' : 'background:#f0f6ff;';
+        const dot     = n.is_read ? '' : '<span style="width:7px;height:7px;border-radius:50%;background:#3b82f6;flex-shrink:0;margin-top:.4rem;"></span>';
+        const iconMap  = {
+          new_claim:       'bi-file-earmark-plus-fill text-primary',
+          claim_approved:  'bi-check-circle-fill text-success',
+          claim_rejected:  'bi-x-circle-fill text-danger',
+        };
+        const icon = iconMap[n.type] || 'bi-bell-fill text-warning';
+        const href = n.claim_id
+          ? `/claims/${n.claim_id}/open/`
+          : `/claims/notifications/${n.pk}/read/`;
+        return `<li>
+          <a href="${href}"
+             class="dropdown-item rounded-2 d-flex align-items-start gap-2 py-2"
+             style="font-size:.83rem;${bgStyle}">
+            <span style="margin-top:.15rem;flex-shrink:0;"><i class="bi ${icon}"></i></span>
+            <div class="flex-grow-1 min-width-0">
+              <div class="fw-semibold text-truncate" style="color:#0f172a;">${n.title}</div>
+              <div class="text-muted text-truncate" style="font-size:.77rem;">${n.message}</div>
+              <div style="font-size:.7rem;color:#cbd5e1;margin-top:.15rem;">${n.time_ago}</div>
+            </div>
+            ${dot}
+          </a>
+        </li>`;
+      }
+
+      function updateBell(data) {
+        // Update badge count
+        const btn   = document.getElementById('notifBellBtn');
+        const badge = document.getElementById('notifBadge');
+        const list  = document.getElementById('notifDropdownList');
+        const title = document.getElementById('notifTitle');
+        const markAll = document.getElementById('markAllForm');
+
+        if (!btn) return;
+
+        if (data.unread > 0) {
+          if (badge) {
+            badge.textContent = data.unread;
+            badge.style.display = 'flex';
+          } else {
+            const b = document.createElement('span');
+            b.id = 'notifBadge';
+            b.textContent = data.unread;
+            b.style.cssText = 'position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:.6rem;font-weight:700;min-width:17px;height:17px;border-radius:20px;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid #fff;line-height:1;';
+            btn.appendChild(b);
+          }
+        } else {
+          if (badge) badge.style.display = 'none';
+        }
+
+        // Update title badge
+        if (title) {
+          title.innerHTML = 'Notifications ' + (data.unread > 0
+            ? `<span class="badge rounded-pill ms-1" style="background:#dbeafe;color:#1e40af;font-size:.7rem;">${data.unread} new</span>`
+            : '');
+        }
+
+        // Show/hide mark all read form
+        if (markAll) markAll.style.display = data.unread > 0 ? '' : 'none';
+
+        // Re-render notification list
+        if (list) {
+          if (data.notifications.length === 0) {
+            list.innerHTML = `<li class="text-center py-4 text-muted" style="font-size:.85rem;">
+              <i class="bi bi-bell-slash d-block mb-2" style="font-size:1.5rem;"></i>No notifications yet</li>`;
+          } else {
+            list.innerHTML = data.notifications.map(buildDropdownItem).join('');
+          }
+        }
+
+        // Play a subtle pulse on the bell if count increased & fire desktop push notification
+        if (data.unread > lastUnread && lastUnread >= 0) {
+          btn.style.transition = 'transform .15s';
+          btn.style.transform  = 'scale(1.25)';
+          setTimeout(() => { btn.style.transform = 'scale(1)'; }, 300);
+
+          // Trigger Desktop Push Notification if enabled
+          if ("Notification" in window &&
+              Notification.permission === "granted" &&
+              localStorage.getItem('desktop_notifications_enabled') !== 'false') {
+            const newest = data.notifications && data.notifications[0];
+            if (newest && !newest.is_read) {
+              try {
+                const n = new Notification(newest.title, {
+                  body: newest.message,
+                  icon: "https://cdn-icons-png.flaticon.com/512/1828/1828640.png",
+                  tag: 'claim-status-' + (newest.claim_id || newest.pk)
+                });
+                n.onclick = function() {
+                  window.focus();
+                  if (newest.claim_id) {
+                    window.location.href = '/claims/' + newest.claim_id + '/open/';
+                  }
+                };
+              } catch (e) {
+                console.warn("Desktop notification trigger error:", e);
+              }
+            }
+          }
+        }
+        lastUnread = data.unread;
+      }
+
+      function poll() {
+        fetch(API_URL, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(r => r.ok ? r.json() : null)
+          .then(data => { if (data) updateBell(data); })
+          .catch(() => {});
+      }
+
+      // Start polling after initial page load
+      setTimeout(() => {
+        poll();
+        setInterval(poll, POLL_INTERVAL);
+      }, 5000);
+    })();
+
+    // Smooth-scroll to anchor on the manage users page
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.location.hash) {
+        const target = document.getElementById(window.location.hash.slice(1));
+        if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+      }
+    });
+  </script>
+  {% if request.user.is_authenticated %}
+  <script src="{% static 'js/session-timeout.js' %}" defer></script>
+  {% endif %}
+  {% block extra_js %}{% endblock %}
+
+  {# Inactivity logout is handled by static/js/session-timeout.js above. The duplicate inline timer was removed — two timers racing caused the CSRF mismatch on re-login. #}
+</body>
+</html>

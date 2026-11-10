@@ -1,0 +1,265 @@
+{% extends 'base_internal.html' %}
+{% block title %}Submission Configuration — FraudGuard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <p class="text-uppercase text-primary small fw-bold mb-1" style="letter-spacing:.06em;">Administration &rsaquo; Settings</p>
+    <h1>Submission Configuration</h1>
+    <p class="text-muted mb-0">Control how many days after an incident a claim is still accepted as timely.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2 p-3 rounded-3" style="background:#fff;border:1.5px solid var(--gray-200);">
+    <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#0ea5e9,#0369a1);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.1rem;flex-shrink:0;">
+      <i class="bi bi-calendar2-range-fill"></i>
+    </div>
+    <div>
+      <div style="font-weight:700;font-size:.85rem;color:var(--gray-900);">Current Deadline</div>
+      <div style="font-size:1.1rem;font-weight:800;color:#0369a1;">{{ config.submission_deadline_days }} day{{ config.submission_deadline_days|pluralize }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- Configuration form -->
+  <div class="col-lg-7">
+    <div class="card-modern">
+      <div class="card-body">
+        <h5 class="fw-bold mb-1">
+          <i class="bi bi-sliders text-primary me-2"></i>Update Submission Deadline
+        </h5>
+        <p class="text-muted small mb-4">
+          Claims submitted more than this many days after the incident date will be automatically flagged as
+          <strong>Late Submission</strong> and the system will suggest rejection.
+        </p>
+
+        <form method="post" id="submissionConfigForm">
+          {% csrf_token %}
+
+          <div class="mb-4">
+            <label for="submission_deadline_days" class="form-label">
+              Submission Deadline <span class="text-danger">*</span>
+            </label>
+            <div class="d-flex align-items-center gap-3">
+              <div style="position:relative;flex:1;max-width:220px;">
+                <input
+                  type="number"
+                  class="form-control fw-bold"
+                  id="submission_deadline_days"
+                  name="submission_deadline_days"
+                  value="{{ config.submission_deadline_days }}"
+                  min="1"
+                  max="365"
+                  required
+                  style="font-size:1.3rem;font-weight:800;color:#0369a1;padding-right:3.5rem;text-align:center;"
+                >
+                <span style="position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:.8rem;font-weight:600;color:var(--gray-500);pointer-events:none;">days</span>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="adjustDays(-1)" title="Decrease by 1">
+                  <i class="bi bi-dash-lg"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="adjustDays(1)" title="Increase by 1">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+            <div class="form-text mt-2">
+              <i class="bi bi-info-circle me-1"></i>
+              Enter a value between <strong>1</strong> and <strong>365</strong> days.
+              The default is <strong>30 days</strong>.
+            </div>
+          </div>
+
+          <!-- Quick preset buttons -->
+          <div class="mb-4">
+            <div class="form-label">Quick Presets</div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for preset in presets %}
+              <button type="button"
+                      class="btn btn-sm preset-btn {% if config.submission_deadline_days == preset %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                      onclick="setPreset({{ preset }})"
+                      id="preset-{{ preset }}">
+                {{ preset }} days
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="mb-4 mt-2 pt-3 border-top">
+            <label for="excess_rate" class="form-label">
+              Excess Rate (%) <span class="text-danger">*</span>
+            </label>
+            <div class="d-flex align-items-center gap-3">
+              <div style="position:relative;flex:1;max-width:220px;">
+                <input type="number" class="form-control fw-bold" id="excess_rate"
+                       name="excess_rate" min="0" max="100" step="0.01"
+                       value="{{ config.excess_rate }}"
+                       style="padding-right:2.5rem;font-size:1.1rem;">
+                <span style="position:absolute;right:.85rem;top:50%;transform:translateY(-50%);
+                             font-weight:700;color:var(--gray-600);font-size:.9rem;">%</span>
+              </div>
+              <div class="text-muted" style="font-size:.82rem;">
+                Claimant pays <strong>{{ config.excess_rate }}%</strong> of the total repair cost.
+                Insurer covers the remaining <strong>{{ config.excess_rate|floatformat:2 }}%</strong> complement.
+              </div>
+            </div>
+            <div class="form-text mt-2">
+              <i class="bi bi-info-circle me-1"></i>
+              Standard motor insurance excess is 10%. The claimant (offender) pays this portion;
+              the insurer covers the rest. Shown on all approved quotations and paid invoices.
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-3 pt-2 border-top">
+            <button type="submit" class="btn-primary-custom d-flex align-items-center gap-2" id="saveBtn">
+              <i class="bi bi-floppy-fill"></i>
+              Save Changes
+            </button>
+            <a href="{% url 'internal_admin_home' %}" class="btn-outline-custom d-flex align-items-center gap-2">
+              <i class="bi bi-arrow-left"></i>
+              Back
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info panel -->
+  <div class="col-lg-5">
+    <div class="d-flex flex-column gap-4">
+
+      <!-- Current status card -->
+      <div class="card-modern">
+        <div class="card-body">
+          <h6 class="fw-bold mb-3"><i class="bi bi-activity text-primary me-2"></i>Live Rule Status</h6>
+          <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3"
+               style="background:linear-gradient(135deg,#e0f2fe,#bae6fd);border:1px solid #7dd3fc;">
+            <div style="width:44px;height:44px;border-radius:12px;background:#0369a1;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="bi bi-calendar-x-fill" style="color:#fff;font-size:1.2rem;"></i>
+            </div>
+            <div>
+              <div class="fw-bold" style="color:#0c4a6e;font-size:.9rem;">Late Submission Rule</div>
+              <div style="color:#0369a1;font-size:.82rem;">
+                Flags claims submitted <strong>&gt; {{ config.submission_deadline_days }} day{{ config.submission_deadline_days|pluralize }}</strong> after the incident
+              </div>
+            </div>
+          </div>
+          <div class="d-flex flex-column gap-2" style="font-size:.82rem;">
+            <div class="d-flex justify-content-between p-2 rounded-2" style="background:var(--gray-50);">
+              <span class="text-muted fw-semibold">Deadline</span>
+              <span class="fw-bold" style="color:#0369a1;">{{ config.submission_deadline_days }} day{{ config.submission_deadline_days|pluralize }}</span>
+            </div>
+            {% if config.updated_by %}
+            <div class="d-flex justify-content-between p-2 rounded-2" style="background:var(--gray-50);">
+              <span class="text-muted fw-semibold">Last changed by</span>
+              <span class="fw-bold">{{ config.updated_by.get_full_name|default:config.updated_by.username }}</span>
+            </div>
+            {% endif %}
+            {% if config.updated_at %}
+            <div class="d-flex justify-content-between p-2 rounded-2" style="background:var(--gray-50);">
+              <span class="text-muted fw-semibold">Last updated</span>
+              <span class="fw-bold">{{ config.updated_at|date:"M d, Y H:i" }}</span>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- How it works card -->
+      <div class="card-modern">
+        <div class="card-body">
+          <h6 class="fw-bold mb-3"><i class="bi bi-question-circle-fill text-primary me-2"></i>How It Works</h6>
+          <div class="d-flex flex-column gap-3">
+            <div class="d-flex gap-3">
+              <div style="width:32px;height:32px;border-radius:8px;background:#dcfce7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-1-circle-fill" style="color:#15803d;font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.82rem;">Incident Date Recorded</div>
+                <div class="text-muted" style="font-size:.75rem;">When a claimant submits a claim, the incident date is captured.</div>
+              </div>
+            </div>
+            <div class="d-flex gap-3">
+              <div style="width:32px;height:32px;border-radius:8px;background:#dbeafe;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-2-circle-fill" style="color:#1d4ed8;font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.82rem;">Days Elapsed Calculated</div>
+                <div class="text-muted" style="font-size:.75rem;">The system measures the gap between the incident date and the submission date.</div>
+              </div>
+            </div>
+            <div class="d-flex gap-3">
+              <div style="width:32px;height:32px;border-radius:8px;background:#fee2e2;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <i class="bi bi-3-circle-fill" style="color:#dc2626;font-size:.9rem;"></i>
+              </div>
+              <div>
+                <div class="fw-semibold" style="font-size:.82rem;">Flag Applied if Exceeded</div>
+                <div class="text-muted" style="font-size:.75rem;">If the gap exceeds the configured deadline, the system recommends <strong class="text-danger">Reject</strong>.</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert alert-warning mt-3 p-2" style="font-size:.78rem;border-radius:8px;">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <strong>Note:</strong> Changing this setting takes effect immediately for all new claim evaluations.
+            Previously cached recommendations are re-evaluated the next time a claim is opened.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const input = document.getElementById('submission_deadline_days');
+
+  function adjustDays(delta) {
+    let val = parseInt(input.value) || 30;
+    val = Math.max(1, Math.min(365, val + delta));
+    input.value = val;
+    updatePresetHighlight(val);
+  }
+
+  function setPreset(days) {
+    input.value = days;
+    updatePresetHighlight(days);
+  }
+
+  function updatePresetHighlight(days) {
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      const isActive = parseInt(btn.textContent) === days;
+      btn.classList.toggle('btn-primary', isActive);
+      btn.classList.toggle('btn-outline-secondary', !isActive);
+    });
+  }
+
+  input.addEventListener('input', () => {
+    updatePresetHighlight(parseInt(input.value));
+  });
+
+  // Confirm before saving if the value changed significantly
+  document.getElementById('submissionConfigForm').addEventListener('submit', function(e) {
+    const newVal = parseInt(input.value);
+    const oldVal = {{ config.submission_deadline_days }};
+    if (isNaN(newVal) || newVal < 1) {
+      e.preventDefault();
+      alert('Please enter a valid number of days (minimum 1).');
+      return;
+    }
+    if (Math.abs(newVal - oldVal) > 30) {
+      const confirmed = confirm(
+        `You are changing the submission deadline from ${oldVal} to ${newVal} days.\n\n` +
+        `This is a significant change. Are you sure?`
+      );
+      if (!confirmed) e.preventDefault();
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Request</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 0; }
+    .wrapper { max-width: 600px; margin: 32px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    .header { background: linear-gradient(135deg,#1d4ed8,#2563eb); padding: 32px 36px; }
+    .header h1 { color:#fff; margin:0; font-size:22px; font-weight:700; }
+    .header p  { color:rgba(255,255,255,.8); margin:6px 0 0; font-size:14px; }
+    .body { padding:32px 36px; }
+    .body p { color:#374151; font-size:15px; line-height:1.6; margin:0 0 16px; }
+    .info-table { width:100%; border-collapse:collapse; margin:20px 0; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden; }
+    .info-table th { background:#f9fafb; color:#6b7280; font-size:12px; text-transform:uppercase; letter-spacing:.05em; padding:10px 14px; text-align:left; font-weight:600; border-bottom:1px solid #e5e7eb; }
+    .info-table td { padding:12px 14px; font-size:14px; color:#111827; border-bottom:1px solid #f3f4f6; }
+    .info-table tr:last-child td { border-bottom:none; }
+    .approved-box { background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:14px 18px; margin:16px 0; font-size:14px; color:#14532d; }
+    .cta-btn { display:block; width:fit-content; margin:24px auto; background:linear-gradient(135deg,#1d4ed8,#2563eb); color:#fff!important; text-decoration:none; padding:14px 36px; border-radius:10px; font-size:16px; font-weight:700; text-align:center; }
+    .note { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:14px 18px; margin-top:24px; font-size:13px; color:#1e40af; }
+    .footer { background:#f9fafb; border-top:1px solid #e5e7eb; padding:20px 36px; text-align:center; font-size:12px; color:#9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>📋 Invoice Request</h1>
+      <p>FraudGuard Insurance — Claims &amp; Assessments Division</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ garage_name }}</strong>,</p>
+
+      <div class="approved-box">
+        ✅ Your repair quotation for claim <strong>{{ claim.claim_number }}</strong> has been
+        approved and the repairs should now be complete. Please submit your invoice
+        using the link below.
+      </div>
+
+      <table class="info-table">
+        <tr><th colspan="2">Invoice Details</th></tr>
+        <tr><td>Claim Number</td><td><strong>{{ claim.claim_number }}</strong></td></tr>
+        <tr><td>Vehicle</td><td>{{ claim.car_make }} {{ claim.car_model }}{% if claim.car_year %} ({{ claim.car_year }}){% endif %}</td></tr>
+        {% if claim.car_registration_number %}
+        <tr><td>Registration</td><td>{{ claim.car_registration_number|upper }}</td></tr>
+        {% endif %}
+        {% if qr.total_quoted %}
+        <tr><td>Approved Quote Amount</td><td><strong>K{{ qr.total_quoted|floatformat:2 }}</strong></td></tr>
+        {% endif %}
+        <tr><td>Requested by</td><td>{{ reviewer }}</td></tr>
+        <tr><td>Invoice Ref</td><td>{{ invoice.invoice_ref }}</td></tr>
+      </table>
+
+      <p>
+        Please click the button below to open the secure invoice form,
+        confirm the final amounts, and submit your invoice for payment processing.
+      </p>
+
+      <a href="{{ invoice_url }}" class="cta-btn">Submit Invoice →</a>
+
+      <div class="note">
+        🔒 <strong>Note:</strong> This link is unique to your garage and this claim.
+        The invoice must match the approved quotation. Any variation in amounts must
+        be explained in the notes section. Submission is logged with a timestamp.
+      </div>
+    </div>
+    <div class="footer">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia<br>
+      Ref: {{ claim.claim_number }} &nbsp;·&nbsp; {{ invoice.invoice_ref }}
+    </div>
+  </div>
+</body>
+</html>
