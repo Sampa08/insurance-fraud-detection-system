@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment — never commit this
+venv/
+.venv/
+env/
+ENV/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# Environment files — contain secrets
+.env
+.env.*
+!.env.example
+
+# ML model weights — too large for git (re-download or store in S3)
+*.pt
+*.onnx
+*.pth
+*.weights
+
+# Debug / run logs
+.dbg/
+.run_logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node (if any frontend tooling)
+node_modules/
+
+# Coverage / test artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Migrations __pycache__
+claims/migrations/__pycache__/
