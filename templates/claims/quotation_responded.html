@@ -19,19 +19,55 @@
 <body>
   <div class="container py-4">
     <div class="card p-4 p-md-5">
-      <div class="check-circle">
-        <i class="bi bi-check-lg text-success" style="font-size:2rem;"></i>
+      {% if qr.status == 'inspection_requested' %}
+      <div class="check-circle" style="background:#fef3c7;">
+        <i class="bi bi-hourglass-split" style="font-size:2rem;color:#d97706;"></i>
       </div>
+      {% elif qr.status == 'inspection_rejected' %}
+      <div class="check-circle" style="background:#fee2e2;">
+        <i class="bi bi-x-lg" style="font-size:2rem;color:#dc2626;"></i>
+      </div>
+      {% elif qr.status == 'approved' %}
+      <div class="check-circle" style="background:#dcfce7;">
+        <i class="bi bi-check-lg" style="font-size:2rem;color:#16a34a;"></i>
+      </div>
+      {% else %}
+      <div class="check-circle">
+        <i class="bi bi-check-lg" style="font-size:2rem;color:#16a34a;"></i>
+      </div>
+      {% endif %}
       <h4 class="text-center fw-bold mb-1">
-        {% if qr.status == 'responded' and qr.responded_at %}
+        {% if qr.status == 'inspection_requested' %}
+          Physical Inspection Requested
+        {% elif qr.status == 'inspection_rejected' %}
+          Physical Inspection Declined
+        {% elif qr.status == 'approved' %}
+          Quotation Approved
+        {% elif qr.status == 'responded' and qr.responded_at %}
           Quotation Submitted Successfully
         {% else %}
           Already Submitted
         {% endif %}
       </h4>
       <p class="text-center text-muted mb-4" style="font-size:.88rem;">
-        Thank you, <strong>{{ qr.display_garage_name }}</strong>. Your quotation has been
-        recorded in our system and the reviewer has been notified.
+        {% if qr.status == 'inspection_requested' %}
+          Thank you, <strong>{{ qr.display_garage_name }}</strong>. Your request for a physical
+          inspection of claim <strong>{{ qr.claim.claim_number }}</strong> has been received and is
+          awaiting a decision by our assessments team. You will be notified by email once it has
+          been reviewed.
+        {% elif qr.status == 'inspection_rejected' %}
+          Thank you, <strong>{{ qr.display_garage_name }}</strong>. Your request for a physical
+          inspection of claim <strong>{{ qr.claim.claim_number }}</strong> was not approved. You may
+          still submit a repair quotation using the images and damaged parts provided in your
+          original request email.
+        {% elif qr.status == 'approved' %}
+          Thank you, <strong>{{ qr.display_garage_name }}</strong>. Your quotation for claim
+          <strong>{{ qr.claim.claim_number }}</strong> has been approved. Please proceed with the
+          repairs and submit your invoice when complete.
+        {% else %}
+          Thank you, <strong>{{ qr.display_garage_name }}</strong>. Your quotation has been
+          recorded in our system and the reviewer has been notified.
+        {% endif %}
       </p>
 
       <div class="px-2">

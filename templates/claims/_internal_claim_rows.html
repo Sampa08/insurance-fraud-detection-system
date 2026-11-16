@@ -24,6 +24,11 @@
   <td>
     <div class="claim-number">{{ claim.claim_number }}</div>
     <div class="claim-name">{{ claim.first_name }} {{ claim.last_name }}</div>
+    {% if claim.has_overdue_inspection %}
+    <span class="badge text-bg-danger" style="font-size:.6rem;margin-top:3px;display:inline-block;" title="Physical inspection deadline passed">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>Inspection Overdue
+    </span>
+    {% endif %}
   </td>
 
   <td>

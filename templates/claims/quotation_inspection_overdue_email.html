@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspection Overdue — Return Vehicle Immediately</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 0; }
+    .wrapper { max-width: 620px; margin: 32px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    .header { background: linear-gradient(135deg, #b91c1c, #dc2626); padding: 32px 36px; }
+    .header h1 { color: #fff; margin: 0; font-size: 22px; font-weight: 700; }
+    .header p { color: rgba(255,255,255,.85); margin: 6px 0 0; font-size: 14px; }
+    .body { padding: 32px 36px; }
+    .body p { color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px; }
+    .banner {
+      background: #fef2f2; border: 2px solid #fca5a5; border-radius: 10px;
+      padding: 18px 20px; margin: 20px 0; text-align: center;
+    }
+    .banner .icon { font-size: 2.4rem; margin-bottom: 6px; }
+    .banner .title { font-size: 1.1rem; font-weight: 700; color: #7f1d1d; }
+    .banner .sub { font-size: .85rem; color: #b91c1c; margin-top: 4px; }
+    .info-table { width: 100%; border-collapse: collapse; margin: 20px 0; border-radius: 8px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .info-table th { background: #f9fafb; color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 14px; text-align: left; font-weight: 600; border-bottom: 1px solid #e5e7eb; }
+    .info-table td { padding: 12px 14px; font-size: 14px; color: #111827; border-bottom: 1px solid #f3f4f6; }
+    .info-table tr:last-child td { border-bottom: none; }
+    .info-table .overdue td { font-weight: 700; font-size: 15px; background: #fef2f2; color: #b91c1c; }
+    .footer { background: #f9fafb; border-top: 1px solid #e5e7eb; padding: 20px 36px; text-align: center; font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>⚠ Inspection Overdue</h1>
+      <p>FraudGuard Insurance — Claims &amp; Assessments Division</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ garage_name }}</strong>,</p>
+
+      <div class="banner">
+        <div class="icon">⚠</div>
+        <div class="title">Physical Inspection Deadline Has Passed</div>
+        <div class="sub">Please return the vehicle to the owner with immediate effect.</div>
+      </div>
+
+      <p>
+        Our records show that the physical inspection approved for the claim below was not
+        completed within the 2-week deadline. You are hereby requested to
+        <strong>return the vehicle to the owner with immediate effect</strong>.
+      </p>
+
+      <table class="info-table">
+        <tr><th colspan="2">Claim Details</th></tr>
+        <tr><td>Claim Number</td><td><strong>{{ claim.claim_number }}</strong></td></tr>
+        <tr><td>Vehicle</td>
+            <td>{{ claim.car_make }} {{ claim.car_model }}{% if claim.car_year %} ({{ claim.car_year }}){% endif %}</td></tr>
+        {% if claim.car_registration_number %}
+        <tr><td>Registration</td><td>{{ claim.car_registration_number|upper }}</td></tr>
+        {% endif %}
+        <tr class="overdue"><td>Inspection Deadline</td><td>{{ deadline }}</td></tr>
+      </table>
+
+      <p>
+        If the vehicle has already been returned and the inspection completed, kindly submit your
+        quotation through the secure link in your approval email, or contact our assessments team
+        directly to resolve this notice.
+      </p>
+    </div>
+    <div class="footer">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia<br>
+      This is an automated message. Ref: {{ claim.claim_number }}
+    </div>
+  </div>
+</body>
+</html>

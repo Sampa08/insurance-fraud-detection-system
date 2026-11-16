@@ -11,7 +11,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Claim, ClaimImage, Garage, Notification, PartPrice, SystemConfiguration, QuotationRequest, GarageInvoice
-from .forms import ClaimForm, EmployeeUserCreationForm, GarageForm, PartPriceForm
+from .forms import ClaimForm, EmployeeUserCreationForm, GarageForm, PartPriceForm, MULTI_UPLOAD_FIELDS
 from .ocr_utils import validate_license_expiry
 
 import urllib.request
@@ -667,6 +667,19 @@ def claim_create(request):
             # damaged_parts). MultipleChoiceField already validated the values.
             claim.warning_signs = form.cleaned_data.get('warning_signs', [])
 
+            # Multi-image document uploads (NRC, police report, white book,
+            # other-property damage, medical reports). The first file for each
+            # field is stored on the Claim's own ImageField; any extra files are
+            # saved as ClaimImage rows once the claim has a primary key.
+            extra_documents = []  # (UploadedFile, image_type)
+            for field_name, image_type in MULTI_UPLOAD_FIELDS.items():
+                files = request.FILES.getlist(field_name)
+                if not files:
+                    continue
+                setattr(claim, field_name, files[0])
+                for extra in files[1:]:
+                    extra_documents.append((extra, image_type))
+
             # Auto-generate claim_number if blank (user didn't provide one)
             if not claim.claim_number:
                 import uuid
@@ -677,6 +690,9 @@ def claim_create(request):
 
             claim.save()
 
+            for extra, image_type in extra_documents:
+                ClaimImage.objects.create(claim=claim, image=extra, image_type=image_type)
+
 
 
             images = request.FILES.getlist('images')
@@ -685,7 +701,7 @@ def claim_create(request):
                 messages.error(request, 'Please correct the errors below and resubmit your claim.')
                 return render(request, 'claims/claim_form.html', {'form': form})
             for image in images:
-                ClaimImage.objects.create(claim=claim, image=image)
+                ClaimImage.objects.create(claim=claim, image=image, image_type='accident')
 
             # Handle extra garage quotation images (multiple uploads, max 5)
             extra_quotation_images = request.FILES.getlist('garage_quotation_extra')
@@ -695,7 +711,7 @@ def claim_create(request):
                 return render(request, 'claims/claim_form.html', {'form': form})
 
             for img in extra_quotation_images:
-                ClaimImage.objects.create(claim=claim, image=img)
+                ClaimImage.objects.create(claim=claim, image=img, image_type='quotation')
 
             Notification.objects.create(
                 notification_type='new_claim',
@@ -864,10 +880,16 @@ def claim_loading(request, pk):
         except Exception:
             pass
 
-    # Persist OCR cache so claim_detail can display results without re-running OCR.
-    # Always normalise to a dict with all 5 licence keys present (even if None)
-    # so old cached data never causes VariableDoesNotExist in templates.
-    ocr_cache_to_save = _normalize_ocr_cache(ocr_cache_update) if ocr_cache_update else dict(_OCR_CACHE_KEY_SKELETON)
+    # Persist OCR cache — merge into existing so previously-detected results
+    # are never overwritten by None when OCR.space is temporarily unavailable.
+    if ocr_cache_update:
+        existing_cache = dict(claim.ocr_cache or {})
+        for field, result in ocr_cache_update.items():
+            if result:
+                existing_cache[field] = result
+        ocr_cache_to_save = _normalize_ocr_cache(existing_cache)
+    else:
+        ocr_cache_to_save = _normalize_ocr_cache(claim.ocr_cache or {})
     try:
         Claim.objects.filter(pk=pk).update(ocr_cache=ocr_cache_to_save)
     except Exception:
@@ -927,8 +949,8 @@ def claim_loading(request, pk):
                 'expiry_date': tp_expired['expiry_date'],
             })
 
-        # Damage detection rule
-        images = claim.images.all()
+        # Damage detection rule — accident images only
+        images = claim.images.filter(image_type='accident')
         if not images:
             reasons.append({'code': 'no_images_uploaded', 'label': 'No Claim Images Uploaded',
                             'detail': 'No vehicle/damage images uploaded.'})
@@ -1112,10 +1134,17 @@ def claim_detail(request, pk):
             except Exception:
                 pass
 
-        # Persist fresh results to ocr_cache so downstream recommendation
-        # logic (which reads the cache) also sees the latest detection.
+        # Persist fresh results to ocr_cache — merge into existing cache so
+        # a previously-detected result is never overwritten by None when
+        # OCR.space fails on a subsequent open (e.g. quota temporarily hit).
         if ocr_cache_update:
-            ocr_cache_to_save = _normalize_ocr_cache(ocr_cache_update)
+            existing_cache = dict(claim.ocr_cache or {})
+            # Only update a field if we got a real result; keep the old value
+            # if the new scan returned nothing (OCR backend unavailable).
+            for field, result in ocr_cache_update.items():
+                if result:  # only overwrite with a real result
+                    existing_cache[field] = result
+            ocr_cache_to_save = _normalize_ocr_cache(existing_cache)
             try:
                 Claim.objects.filter(pk=pk).update(ocr_cache=ocr_cache_to_save)
                 claim.ocr_cache = ocr_cache_to_save
@@ -1334,9 +1363,9 @@ def claim_detail(request, pk):
         'narrative_analysis': narrative_analysis,
         'excess_rate': SystemConfiguration.get_excess_rate(),
         'suggested_garages': _get_suggested_garages(claim),
-        'garage_provinces': Garage.objects.exclude(province='').values_list('province', flat=True).distinct().order_by('province'),
-        'garage_cities': Garage.objects.exclude(city='').values_list('city', flat=True).distinct().order_by('city'),
         'ocr_cache': _normalize_ocr_cache(claim.ocr_cache),
+        # Extra uploaded document images (2nd+ files for any multi-image field).
+        'extra_documents': claim.images.exclude(image_type__in=['accident', 'quotation']),
     }
     return render(request, 'claims/claim_detail.html', context)
 
@@ -1559,12 +1588,14 @@ def claim_analysis_api(request, pk):
     """
     claim = get_object_or_404(Claim, pk=pk)
 
-    # --- OCR on FRONT licence images only ---
+    # --- OCR on all licence images ---
     ocr_data = []
     licence_fields = [
-        ('drivers_license_front',             "Driver's License Front",           False),
-        ('driver_license_image',              "Driver's License (alternate)",     False),
+        ('drivers_license_front',             "Driver's License Front",             False),
+        ('drivers_license_back',              "Driver's License Back",              False),
+        ('driver_license_image',              "Driver's License (alternate)",       False),
         ('third_party_drivers_license_front', "Third Party Driver's License Front", True),
+        ('third_party_drivers_license_back',  "Third Party Driver's License Back",  True),
     ]
     for field, label, is_tp in licence_fields:
         image_field = getattr(claim, field, None)
@@ -1771,14 +1802,23 @@ def quotation_respond(request, token):
     Public page — no login required.
     The garage opens this link from their email and fills in their quotation.
     The token is a UUID so it cannot be guessed.
+
+    Workflow:
+      * 'sent'                   → garage submits a priced quotation, or requests a physical inspection
+      * 'inspection_requested'   → awaiting the assessor's accept/reject decision (read-only)
+      * 'inspection_approved'    → garage submits the quotation after the inspection
+      * 'inspection_rejected'    → inspection declined (read-only)
+      * 'responded' / 'approved' → read-only confirmation
     """
     from django.utils import timezone as tz
 
     qr = get_object_or_404(QuotationRequest, token=token)
 
-    # Already responded — show read-only confirmation
-    if qr.status == 'responded':
+    # States that do not allow (re)submission — show the read-only page
+    if qr.status in ('responded', 'approved', 'inspection_requested', 'inspection_rejected'):
         return render(request, 'claims/quotation_responded.html', {'qr': qr})
+
+    errors = []
 
     if request.method == 'POST':
         def _decimal(key):
@@ -1796,44 +1836,81 @@ def quotation_respond(request, token):
             except Exception:
                 return None
 
-        labour_cost    = _decimal('labour_cost')
-        parts_cost     = _decimal('parts_cost')
-        total_quoted   = _decimal('total_quoted')
-        estimated_days = _int('estimated_days')
-        garage_notes   = request.POST.get('garage_notes', '').strip()
-        preparer_name  = request.POST.get('preparer_name', '').strip()
+        garage_signatory = request.POST.get('garage_signatory', '').strip()
+        preparer_name    = request.POST.get('preparer_name', '').strip()
+        wants_inspection = request.POST.get('physical_inspection') == 'on'
 
-        # Auto-calculate total if not supplied
-        if total_quoted is None and labour_cost is not None and parts_cost is not None:
-            total_quoted = labour_cost + parts_cost
+        # Both the garage and the quotation preparer must be stated before submitting.
+        if not garage_signatory:
+            errors.append('Please state the garage name under "Submitted By (Garage)".')
+        if not preparer_name:
+            errors.append('Please provide the full name of the person who prepared this quotation.')
 
-        # Prepend preparer name to notes so it's stored and visible in the system
-        if preparer_name:
-            prefix = f'Prepared by: {preparer_name}\n'
-            garage_notes = prefix + garage_notes if garage_notes else prefix.strip()
+        if not errors and wants_inspection:
+            # Record a physical-inspection request — no pricing yet. Once the
+            # assessor accepts it the garage inspects the vehicle and then
+            # completes the quotation using this same link.
+            qr.garage_signatory        = garage_signatory
+            qr.preparer_name           = preparer_name
+            qr.status                  = 'inspection_requested'
+            qr.inspection_requested_at = tz.now()
+            qr.save(update_fields=[
+                'garage_signatory', 'preparer_name', 'status', 'inspection_requested_at',
+            ])
 
-        qr.labour_cost      = labour_cost
-        qr.parts_cost       = parts_cost
-        qr.total_quoted     = total_quoted
-        qr.estimated_days   = estimated_days
-        qr.garage_notes     = garage_notes
-        qr.status           = 'responded'
-        qr.responded_at     = tz.now()
-        qr.save()
+            Notification.objects.create(
+                notification_type='new_claim',   # reuse type — shows in reviewer feed
+                title='Physical Inspection Requested',
+                message=(
+                    f'{qr.display_garage_name} has requested a physical inspection for claim '
+                    f'{qr.claim.claim_number} before quoting. '
+                    f'Accept or reject it on the claim page.'
+                ),
+                claim=qr.claim,
+            )
 
-        # Notify the reviewer
-        Notification.objects.create(
-            notification_type='new_claim',   # reuse type — shows in reviewer feed
-            title='Garage Quotation Received',
-            message=(
-                f'{qr.display_garage_name} has responded to the quotation request '
-                f'for claim {qr.claim.claim_number}. '
-                f'Total quoted: {qr.total_display}.'
-            ),
-            claim=qr.claim,
-        )
+            return render(request, 'claims/quotation_responded.html', {'qr': qr})
 
-        return render(request, 'claims/quotation_responded.html', {'qr': qr})
+        if not errors:
+            labour_cost    = _decimal('labour_cost')
+            parts_cost     = _decimal('parts_cost')
+            total_quoted   = _decimal('total_quoted')
+            estimated_days = _int('estimated_days')
+            garage_notes   = request.POST.get('garage_notes', '').strip()
+
+            # Auto-calculate total if not supplied
+            if total_quoted is None and labour_cost is not None and parts_cost is not None:
+                total_quoted = labour_cost + parts_cost
+
+            # Prepend preparer name to notes so it's stored and visible in the system
+            if preparer_name:
+                prefix = f'Prepared by: {preparer_name}\n'
+                garage_notes = prefix + garage_notes if garage_notes else prefix.strip()
+
+            qr.garage_signatory = garage_signatory
+            qr.preparer_name    = preparer_name
+            qr.labour_cost      = labour_cost
+            qr.parts_cost       = parts_cost
+            qr.total_quoted     = total_quoted
+            qr.estimated_days   = estimated_days
+            qr.garage_notes     = garage_notes
+            qr.status           = 'responded'
+            qr.responded_at     = tz.now()
+            qr.save()
+
+            # Notify the reviewer
+            Notification.objects.create(
+                notification_type='new_claim',   # reuse type — shows in reviewer feed
+                title='Garage Quotation Received',
+                message=(
+                    f'{qr.display_garage_name} has responded to the quotation request '
+                    f'for claim {qr.claim.claim_number}. '
+                    f'Total quoted: {qr.total_display}.'
+                ),
+                claim=qr.claim,
+            )
+
+            return render(request, 'claims/quotation_responded.html', {'qr': qr})
 
     # Collect images to show the garage while they fill the form
     vehicle_images = []
@@ -1870,6 +1947,10 @@ def quotation_respond(request, token):
         'vehicle_images': vehicle_images[:3],
         'damage_images': damage_images[:3],
         'suggested_works_list': suggested_works,
+        'errors': errors,
+        'post_inspection': qr.status == 'inspection_approved',
+        'submitted_garage_signatory': request.POST.get('garage_signatory', '') if request.method == 'POST' else '',
+        'submitted_preparer_name': request.POST.get('preparer_name', '') if request.method == 'POST' else '',
     })
 
 
@@ -2113,6 +2194,19 @@ def approve_quotation(request, qr_pk):
         claim=qr.claim,
     )
 
+    # Create (or reuse) the invoice record so the approval email can include a
+    # direct link for the garage to file their invoice.
+    invoice = getattr(qr, 'invoice', None)
+    if invoice is None:
+        invoice = GarageInvoice.objects.create(
+            quotation=qr,
+            claim=qr.claim,
+            requested_by=request.user,
+            garage_name=qr.display_garage_name,
+            garage_email=qr.garage_email,
+        )
+    invoice_url = request.build_absolute_uri(f'/invoice/submit/{invoice.token}/')
+
     # Send approval email to the garage
     # Determine recipient — use garage email, skip placeholder emails
     garage_email = qr.garage_email
@@ -2126,6 +2220,7 @@ def approve_quotation(request, qr_pk):
             'garage_name': qr.display_garage_name,
             'approved_by': request.user.get_full_name() or request.user.username,
             'approved_at': approved_at_str,
+            'invoice_url': invoice_url,
         }
         html_message  = render_to_string('claims/quotation_approval_email.html', context)
         plain_message = strip_tags(html_message)
@@ -2142,7 +2237,7 @@ def approve_quotation(request, qr_pk):
             messages.success(
                 request,
                 f'Quotation from {qr.display_garage_name} approved. '
-                f'Approval notification sent to {garage_email}.'
+                f'Approval notification with invoice link sent to {garage_email}.'
             )
         except Exception as exc:
             messages.warning(
@@ -2155,9 +2250,129 @@ def approve_quotation(request, qr_pk):
         messages.success(
             request,
             f'Quotation from {qr.display_garage_name} approved. '
+            f'No email on file — notify the garage via WhatsApp. '
+            f'Invoice link: {invoice_url}'
+        )
+
+    return redirect('claim_detail', pk=qr.claim.pk)
+
+
+@login_required(login_url='internal_login')
+@require_POST
+def accept_inspection(request, qr_pk):
+    """
+    Reviewer accepts a garage's physical-inspection request.
+    Sets a 2-week inspection deadline and emails the garage to collect the
+    vehicle, inspect it, and then complete the quotation via the same link.
+    """
+    from django.core.mail import send_mail
+    from django.template.loader import render_to_string
+    from django.utils.html import strip_tags
+    from django.utils import timezone as tz
+    from datetime import timedelta
+
+    qr = get_object_or_404(QuotationRequest, pk=qr_pk)
+
+    if qr.status != 'inspection_requested':
+        messages.error(request, 'This quotation is not awaiting an inspection decision.')
+        return redirect('claim_detail', pk=qr.claim.pk)
+
+    now = tz.now()
+    qr.status                = 'inspection_approved'
+    qr.inspection_decided_at = now
+    qr.inspection_decided_by = request.user
+    qr.inspection_deadline   = now + timedelta(days=14)
+    qr.save(update_fields=[
+        'status', 'inspection_decided_at', 'inspection_decided_by', 'inspection_deadline',
+    ])
+
+    Notification.objects.create(
+        notification_type='new_claim',
+        title='Physical Inspection Approved',
+        message=(
+            f'{request.user.get_full_name() or request.user.username} approved the physical '
+            f'inspection requested by {qr.display_garage_name} for claim {qr.claim.claim_number}. '
+            f'The garage has 14 days to inspect the vehicle and submit the quotation.'
+        ),
+        claim=qr.claim,
+    )
+
+    garage_email = qr.garage_email
+    is_placeholder = '@pending.local' in garage_email or '@noemail' in garage_email
+
+    if not is_placeholder and garage_email:
+        context = {
+            'qr': qr,
+            'claim': qr.claim,
+            'garage_name': qr.display_garage_name,
+            'response_url': request.build_absolute_uri(f'/quotation/respond/{qr.token}/'),
+            'approved_by': request.user.get_full_name() or request.user.username,
+            'deadline': qr.inspection_deadline.strftime('%B %d, %Y'),
+        }
+        html_message  = render_to_string('claims/quotation_inspection_email.html', context)
+        plain_message = strip_tags(html_message)
+
+        try:
+            send_mail(
+                subject=f'Physical Inspection Approved — Claim {qr.claim.claim_number}',
+                message=plain_message,
+                html_message=html_message,
+                from_email=None,
+                recipient_list=[garage_email],
+                fail_silently=False,
+            )
+            messages.success(
+                request,
+                f'Inspection approved. {qr.display_garage_name} has been emailed to collect, '
+                f'inspect and quote the vehicle.'
+            )
+        except Exception as exc:
+            messages.warning(
+                request,
+                f'Inspection approved but email delivery failed: {exc}. '
+                f'Contact the garage directly at {garage_email}.'
+            )
+    else:
+        messages.success(
+            request,
+            f'Inspection approved for {qr.display_garage_name}. '
             f'No email on file — notify the garage via WhatsApp.'
         )
 
+    return redirect('claim_detail', pk=qr.claim.pk)
+
+
+@login_required(login_url='internal_login')
+@require_POST
+def reject_inspection(request, qr_pk):
+    """
+    Reviewer declines a garage's physical-inspection request. The garage keeps
+    the same link and may still submit a quotation based on the images on file.
+    """
+    from django.utils import timezone as tz
+
+    qr = get_object_or_404(QuotationRequest, pk=qr_pk)
+
+    if qr.status != 'inspection_requested':
+        messages.error(request, 'This quotation is not awaiting an inspection decision.')
+        return redirect('claim_detail', pk=qr.claim.pk)
+
+    qr.status                = 'inspection_rejected'
+    qr.inspection_decided_at = tz.now()
+    qr.inspection_decided_by = request.user
+    qr.save(update_fields=['status', 'inspection_decided_at', 'inspection_decided_by'])
+
+    Notification.objects.create(
+        notification_type='new_claim',
+        title='Physical Inspection Declined',
+        message=(
+            f'{request.user.get_full_name() or request.user.username} declined the physical '
+            f'inspection requested by {qr.display_garage_name} for claim {qr.claim.claim_number}.'
+        ),
+        claim=qr.claim,
+    )
+
+    messages.success(request, f'Physical inspection request from {qr.display_garage_name} declined.')
     return redirect('claim_detail', pk=qr.claim.pk)
 
 
@@ -2186,12 +2401,26 @@ def resend_approval_email(request, qr_pk):
         return redirect('claim_detail', pk=qr.claim.pk)
 
     approved_at_str = qr.approved_at.strftime('%B %d, %Y at %H:%M') if qr.approved_at else '—'
+
+    # Ensure an invoice record exists so the email can carry the filing link.
+    invoice = getattr(qr, 'invoice', None)
+    if invoice is None:
+        invoice = GarageInvoice.objects.create(
+            quotation=qr,
+            claim=qr.claim,
+            requested_by=request.user,
+            garage_name=qr.display_garage_name,
+            garage_email=qr.garage_email,
+        )
+    invoice_url = request.build_absolute_uri(f'/invoice/submit/{invoice.token}/')
+
     context = {
         'qr': qr,
         'claim': qr.claim,
         'garage_name': qr.display_garage_name,
         'approved_by': qr.approved_by.get_full_name() or qr.approved_by.username if qr.approved_by else '—',
         'approved_at': approved_at_str,
+        'invoice_url': invoice_url,
     }
     html_message  = render_to_string('claims/quotation_approval_email.html', context)
     plain_message = strip_tags(html_message)

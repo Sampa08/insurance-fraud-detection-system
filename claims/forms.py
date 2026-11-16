@@ -11,6 +11,27 @@ class MultipleFileInput(ClearableFileInput):
     allow_multiple_selected = True
 
 
+class MultiDocInput(forms.FileInput):
+    """A file input that renders the HTML ``multiple`` attribute so the user can
+    pick several files at once, while still reporting a single file to the form
+    field (Django's default single-file behaviour). Any extra files are read
+    from ``request.FILES`` in ``claim_create`` and stored as ClaimImage rows, so
+    the model's ImageField/FileField validation keeps working unchanged.
+    """
+
+    allow_multiple_selected = True  # required to allow the `multiple` attribute
+
+    def __init__(self, attrs=None):
+        attrs = {} if attrs is None else dict(attrs)
+        attrs["multiple"] = True
+        super().__init__(attrs)
+
+    def value_from_datadict(self, data, files, name):
+        # Only hand the last selected file to the field's clean() so the normal
+        # single-file validators run; the view picks up the full list itself.
+        return files.get(name)
+
+
 class MultipleFileField(forms.FileField):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("widget", MultipleFileInput())
@@ -23,6 +44,25 @@ class MultipleFileField(forms.FileField):
         else:
             result = single_file_clean(data)
         return result
+
+
+# Claim-form uploads that accept more than one image. The first file is saved
+# to the corresponding single ImageField on Claim; any extra files are stored
+# as ClaimImage rows (see claim_create). Driver's licence photos are excluded —
+# they are a fixed front/back pair. Key = form/model field, value = ClaimImage
+# image_type used for the extra files.
+MULTI_UPLOAD_FIELDS = {
+    'nrc_front':                         'nrc_front',
+    'nrc_back':                          'nrc_back',
+    'police_report':                     'police_report',
+    'third_party_white_book':            'white_book',
+    'other_property_image':              'other_property',
+    'personal_injury_medical_report':    'medical_report',
+    'tp_personal_injury_medical_report': 'tp_medical_report',
+    'tp_injury_medical_report':          'tp_injury_report',
+}
+MAX_DOC_IMAGES = 5
+MAX_DOC_IMAGE_BYTES = 20 * 1024 * 1024  # 20 MB per file
 
 
 class ClaimForm(forms.ModelForm):
@@ -129,6 +169,11 @@ class ClaimForm(forms.ModelForm):
         ]
         _doc_capture_attrs = {'class': 'form-control', 'accept': 'image/*'}
         _doc_pdf_capture_attrs = {'class': 'form-control', 'accept': 'image/*,application/pdf'}
+        # Same as above but allow selecting several files at once. Every image
+        # upload except the driver's licence photos supports multiple images;
+        # the extra files are stored as ClaimImage rows on submit.
+        _doc_multi_attrs = {**_doc_capture_attrs, 'multiple': True}
+        _doc_pdf_multi_attrs = {**_doc_pdf_capture_attrs, 'multiple': True}
 
         widgets = {
             'first_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'First name', 'autocomplete': 'given-name', 'inputmode': 'text'}),
@@ -146,11 +191,11 @@ class ClaimForm(forms.ModelForm):
             'car_year': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 2011', 'min': '1900', 'max': '2100', 'inputmode': 'numeric'}),
             'engine_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 1NZFE1234567', 'inputmode': 'text'}),
             # Identity Documents
-            'nrc_front': forms.FileInput(_doc_capture_attrs),
-            'nrc_back': forms.FileInput(_doc_capture_attrs),
+            'nrc_front': MultiDocInput(_doc_multi_attrs),
+            'nrc_back': MultiDocInput(_doc_multi_attrs),
             'drivers_license_front': forms.FileInput({**_doc_capture_attrs, 'id': 'id_drivers_license_front'}),
             'drivers_license_back': forms.FileInput({**_doc_capture_attrs, 'id': 'id_drivers_license_back'}),
-            'police_report': forms.FileInput(_doc_capture_attrs),
+            'police_report': MultiDocInput(_doc_multi_attrs),
             # Incident
             'incident_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'province': forms.HiddenInput(),
@@ -181,7 +226,10 @@ class ClaimForm(forms.ModelForm):
             }),
             'third_party_license_number': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': "e.g. 123456",
+                'placeholder': "License number (10 digits)",
+                'pattern': '^[0-9]{10}$',
+                'maxlength': '10',
+                'title': 'License number must be exactly 10 digits',
                 'inputmode': 'numeric',
             }),
             'third_party_insurer': forms.TextInput(attrs={
@@ -234,7 +282,7 @@ class ClaimForm(forms.ModelForm):
                 'placeholder': 'Full name of the registered vehicle owner',
                 'inputmode': 'text',
             }),
-            'third_party_white_book': forms.FileInput(_doc_capture_attrs),
+            'third_party_white_book': MultiDocInput(_doc_multi_attrs),
             # Garage Quotations
             'garage_quotation': forms.FileInput(_doc_pdf_capture_attrs),
             # Other Property Damaged
@@ -256,7 +304,7 @@ class ClaimForm(forms.ModelForm):
                 'min': '0',
                 'inputmode': 'decimal',
             }),
-            'other_property_image': forms.FileInput(_doc_capture_attrs),
+            'other_property_image': MultiDocInput(_doc_multi_attrs),
             # Personal Injuries
             'personal_injury_first_name': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -276,7 +324,7 @@ class ClaimForm(forms.ModelForm):
                 'rows': 3,
                 'inputmode': 'text',
             }),
-            'personal_injury_medical_report': forms.FileInput(_doc_pdf_capture_attrs),
+            'personal_injury_medical_report': MultiDocInput(_doc_pdf_multi_attrs),
             # Third Party Personal Injuries
             'tp_personal_injury_first_name': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -296,7 +344,7 @@ class ClaimForm(forms.ModelForm):
                 'rows': 3,
                 'inputmode': 'text',
             }),
-            'tp_personal_injury_medical_report': forms.FileInput(_doc_pdf_capture_attrs),
+            'tp_personal_injury_medical_report': MultiDocInput(_doc_pdf_multi_attrs),
             # Third Party Injuries
             'tp_injury_first_name': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -316,7 +364,7 @@ class ClaimForm(forms.ModelForm):
                 'rows': 3,
                 'inputmode': 'text',
             }),
-            'tp_injury_medical_report': forms.FileInput(_doc_pdf_capture_attrs),
+            'tp_injury_medical_report': MultiDocInput(_doc_pdf_multi_attrs),
         }
 
     def __init__(self, *args, **kwargs):
@@ -327,6 +375,14 @@ class ClaimForm(forms.ModelForm):
         self.fields['incident_location'].required = False
         self.fields['province'].required = False
         self.fields['incident_date'].widget.attrs['max'] = timezone.localdate().isoformat()
+
+        # Driver's licence numbers must be exactly 10 digits — enforce the hard
+        # 10-character limit at the field level so the browser blocks input
+        # beyond 10 digits (the model's max_length would otherwise allow more).
+        for fname in ['driver_license_number', 'third_party_license_number']:
+            if fname in self.fields:
+                self.fields[fname].max_length = 10
+                self.fields[fname].widget.attrs['maxlength'] = '10'
 
         # Section 3 — Third Party is entirely optional
         for fname in [
@@ -341,6 +397,25 @@ class ClaimForm(forms.ModelForm):
         ]:
             if fname in self.fields:
                 self.fields[fname].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        # Enforce count/size limits for the multi-image document uploads. A
+        # plain FileField only validates the last selected file, so we check
+        # every file submitted for each field here.
+        for field_name in MULTI_UPLOAD_FIELDS:
+            files = self.files.getlist(field_name)
+            if not files:
+                continue
+            if len(files) > MAX_DOC_IMAGES:
+                self.add_error(
+                    field_name,
+                    f'You can upload a maximum of {MAX_DOC_IMAGES} files.',
+                )
+            for f in files:
+                if f.size > MAX_DOC_IMAGE_BYTES:
+                    self.add_error(field_name, 'Each file must be 20 MB or smaller.')
+        return cleaned
 
     def clean_incident_date(self):
         incident_date = self.cleaned_data.get('incident_date')
@@ -377,6 +452,16 @@ class ClaimForm(forms.ModelForm):
 
     def clean_driver_license_number(self):
         number = self.cleaned_data.get('driver_license_number', '')
+        if number:
+            import re
+            digits = re.sub(r'\D', '', number)
+            if len(digits) != 10:
+                raise forms.ValidationError("Driver's License Number must be exactly 10 digits.")
+            return digits
+        return number
+
+    def clean_third_party_license_number(self):
+        number = self.cleaned_data.get('third_party_license_number', '')
         if number:
             import re
             digits = re.sub(r'\D', '', number)
@@ -429,7 +514,7 @@ class EmployeeUserCreationForm(UserCreationForm):
     email = forms.EmailField(required=True, widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'email@example.com'}))
     ROLE_CHOICES = [
         ('staff', 'Staff'),
-        ('superuser', 'Superuser'),
+        ('superuser', 'Admin'),
     ]
     role = forms.ChoiceField(
         choices=ROLE_CHOICES,

@@ -8,6 +8,41 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>Sign In — FraudGuard Employee Portal</title>
+  <!-- Tab-session: same tab ID logic as base_internal.html -->
+  <script>
+    (function () {
+      var tabId = sessionStorage.getItem('tab_id');
+      if (!tabId) {
+        tabId = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map(function (b) { return b.toString(16).padStart(2, '0'); })
+          .join('');
+        sessionStorage.setItem('tab_id', tabId);
+      }
+      window._tabId = tabId;
+      var _origFetch = window.fetch;
+      window.fetch = function (input, init) {
+        init = init || {};
+        init.headers = init.headers || {};
+        if (typeof init.headers.set === 'function') {
+          init.headers.set('X-Tab-ID', tabId);
+        } else {
+          init.headers['X-Tab-ID'] = tabId;
+        }
+        return _origFetch.call(this, input, init);
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('form').forEach(function (form) {
+          if (!form.querySelector('[name="tab_id"]')) {
+            var inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'tab_id';
+            inp.value = tabId;
+            form.appendChild(inp);
+          }
+        });
+      });
+    })();
+  </script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

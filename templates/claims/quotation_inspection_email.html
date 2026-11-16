@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Physical Inspection Approved</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 0; }
+    .wrapper { max-width: 620px; margin: 32px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+    .header { background: linear-gradient(135deg, #1d4ed8, #2563eb); padding: 32px 36px; }
+    .header h1 { color: #fff; margin: 0; font-size: 22px; font-weight: 700; }
+    .header p { color: rgba(255,255,255,.85); margin: 6px 0 0; font-size: 14px; }
+    .body { padding: 32px 36px; }
+    .body p { color: #374151; font-size: 15px; line-height: 1.6; margin: 0 0 16px; }
+    .banner {
+      background: #eff6ff; border: 2px solid #93c5fd; border-radius: 10px;
+      padding: 18px 20px; margin: 20px 0; text-align: center;
+    }
+    .banner .icon { font-size: 2.4rem; margin-bottom: 6px; }
+    .banner .title { font-size: 1.1rem; font-weight: 700; color: #1e3a8a; }
+    .banner .sub { font-size: .85rem; color: #1d4ed8; margin-top: 4px; }
+    .info-table { width: 100%; border-collapse: collapse; margin: 20px 0; border-radius: 8px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .info-table th { background: #f9fafb; color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 14px; text-align: left; font-weight: 600; border-bottom: 1px solid #e5e7eb; }
+    .info-table td { padding: 12px 14px; font-size: 14px; color: #111827; border-bottom: 1px solid #f3f4f6; }
+    .info-table tr:last-child td { border-bottom: none; }
+    .info-table .deadline td { font-weight: 700; font-size: 15px; background: #fffbeb; color: #92400e; }
+    .action-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 16px 20px; margin: 20px 0; }
+    .action-box p { margin: 0 0 8px; font-size: 14px; color: #78350f; }
+    .action-box p:last-child { margin-bottom: 0; }
+    .action-box strong { color: #92400e; }
+    .cta-btn { display: block; width: fit-content; margin: 24px auto; background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #fff !important; text-decoration: none; padding: 14px 36px; border-radius: 10px; font-size: 16px; font-weight: 700; text-align: center; }
+    .note { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px 18px; margin-top: 24px; font-size: 13px; color: #b91c1c; }
+    .footer { background: #f9fafb; border-top: 1px solid #e5e7eb; padding: 20px 36px; text-align: center; font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>🔎 Physical Inspection Approved</h1>
+      <p>FraudGuard Insurance — Claims &amp; Assessments Division</p>
+    </div>
+    <div class="body">
+      <p>Dear <strong>{{ garage_name }}</strong>,</p>
+
+      <div class="banner">
+        <div class="icon">🔎</div>
+        <div class="title">Your Physical Inspection Request Has Been Approved</div>
+        <div class="sub">Collect the vehicle, carry out the inspection, then submit your quotation.</div>
+      </div>
+
+      <p>
+        Your request to physically inspect the vehicle before quoting has been approved by our
+        assessments team. Please arrange to collect the vehicle and carry out the inspection.
+      </p>
+
+      <table class="info-table">
+        <tr><th colspan="2">Inspection &amp; Claim Details</th></tr>
+        <tr><td>Claim Number</td><td><strong>{{ claim.claim_number }}</strong></td></tr>
+        <tr><td>Vehicle</td>
+            <td>{{ claim.car_make }} {{ claim.car_model }}{% if claim.car_year %} ({{ claim.car_year }}){% endif %}</td></tr>
+        {% if claim.car_registration_number %}
+        <tr><td>Registration</td><td>{{ claim.car_registration_number|upper }}</td></tr>
+        {% endif %}
+        <tr><td>Approved By</td><td>{{ approved_by }}</td></tr>
+        <tr class="deadline"><td>Inspection Deadline</td><td>{{ deadline }} (within 14 days)</td></tr>
+      </table>
+
+      <div class="action-box">
+        <p><strong>Next Steps:</strong></p>
+        <p>1. Collect the vehicle and carry out the physical inspection.</p>
+        <p>2. Once the inspection is complete, open the secure link below and submit your repair
+           quotation using the confirmed pricing.</p>
+        <p>3. After your quotation is approved you may proceed with the repairs and submit your
+           invoice to FraudGuard Insurance.</p>
+      </div>
+
+      <a href="{{ response_url }}" class="cta-btn">Submit Your Quotation After Inspection →</a>
+
+      <div class="note">
+        ⚠ <strong>Important:</strong> The physical inspection must be completed and your quotation
+        submitted on or before <strong>{{ deadline }}</strong>. If the inspection is not completed
+        within 14 days, our system will automatically email you to return the vehicle with immediate
+        effect.
+      </div>
+    </div>
+    <div class="footer">
+      FraudGuard Insurance &nbsp;·&nbsp; Claims &amp; Assessments Division &nbsp;·&nbsp; Zambia<br>
+      This is an automated message. Ref: {{ claim.claim_number }}
+    </div>
+  </div>
+</body>
+</html>

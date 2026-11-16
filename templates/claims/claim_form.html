@@ -238,6 +238,7 @@ select.form-select:focus {
   height: 100px;
   object-fit: cover;
   display: block;
+  cursor: zoom-in;
 }
 .preview-caption {
   padding: .4rem .6rem;
@@ -271,6 +272,75 @@ select.form-select:focus {
 }
 .preview-remove-btn:hover { background: #dc2626; transform: scale(1.08); }
 .preview-remove-btn:focus-visible { outline: 2px solid rgba(220,38,38,.45); outline-offset: 1px; }
+/* + Add More button */
+.add-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem 1rem;
+  font-size: .82rem;
+  font-weight: 600;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1.5px dashed #93c5fd;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+  margin-top: .5rem;
+}
+.add-more-btn:hover { background: #dbeafe; border-color: #2563eb; }
+.add-more-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Lightbox overlay */
+#previewLightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(0,0,0,.92);
+  align-items: center;
+  justify-content: center;
+  animation: lbFadeIn .15s ease;
+}
+#previewLightbox.open { display: flex; }
+@keyframes lbFadeIn { from { opacity:0; } to { opacity:1; } }
+#previewLightbox img {
+  max-width: 92vw;
+  max-height: 88vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 8px 48px rgba(0,0,0,.6);
+  animation: lbSlideUp .2s ease;
+}
+@keyframes lbSlideUp { from { transform:translateY(16px);opacity:0; } to { transform:translateY(0);opacity:1; } }
+#previewLightboxClose {
+  position: absolute;
+  top: 1rem; right: 1rem;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,.15);
+  color: #fff;
+  font-size: 1.1rem;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background .15s;
+}
+#previewLightboxClose:hover { background: rgba(255,255,255,.3); }
+#previewLightboxCaption {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255,255,255,.75);
+  font-size: .78rem;
+  background: rgba(0,0,0,.5);
+  padding: .3rem .9rem;
+  border-radius: 20px;
+  white-space: nowrap;
+  max-width: 90vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ─────── Alert Overrides ─────── */
 .alert { border: none; border-radius: 10px; border-left: 4px solid; animation: slideIn .3s ease; }
@@ -1065,6 +1135,12 @@ document.addEventListener('DOMContentLoaded', function() {
         if (digits.length !== 10) return `Driver's License Number must be exactly 10 digits (${digits.length}/10).`;
         return '';
       },
+      third_party_license_number: v => {
+        if (!v.trim()) return '';
+        const digits = v.replace(/\D/g, '');
+        if (digits.length !== 10) return `Driver's License Number must be exactly 10 digits (${digits.length}/10).`;
+        return '';
+      },
       car_year: v => {
         if (!v) return '';
         const yr = parseInt(v);
@@ -1403,89 +1479,19 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     input.addEventListener('change', function() {
       var files = [];
-      if (input.files && input.files[0]) files.push({ file: input.files[0], label: cfg.label + ' — ' + input.files[0].name });
-      renderGrid(gridId, cfg.name, files, function() {
-        input.value = '';
+      Array.prototype.forEach.call(input.files || [], function(f) {
+        files.push({ file: f, label: cfg.label + ' — ' + f.name });
+      });
+      renderGrid(gridId, cfg.name, files, function(entry, idx) {
+        removeFileAtIndex(input, idx);
         input.dispatchEvent(new Event('change'));
       });
     });
   });
 
-  /* ── Garage Quotations — multi-file, max 5 ── */
-  (function() {
-    var input  = document.getElementById('id_garage_quotation_extra');
-    var grid   = document.getElementById('garageQuotationPreviewGrid');
-    var errBox = document.getElementById('garageQuotationError');
-    var MAX    = 5;
-
-    if (!input) return;
-
-    input.addEventListener('change', function() {
-      var files = input.files;
-      errBox.style.setProperty('display', 'none', 'important');
-      errBox.textContent = '';
-      grid.innerHTML = '';
-
-      if (files.length > MAX) {
-        errBox.textContent = 'You can upload a maximum of ' + MAX + ' quotations. Please remove ' + (files.length - MAX) + ' file(s).';
-        errBox.style.setProperty('display', 'block', 'important');
-        input.value = '';
-        return;
-      }
-
-      Array.from(files).forEach(function(file, i) {
-        var card = document.createElement('div');
-        card.className = 'preview-card position-relative';
-        card.style.cssText = 'display:inline-block;margin:4px;vertical-align:top;width:100px;text-align:center;';
-
-        var rm = document.createElement('button');
-        rm.type = 'button';
-        rm.className = 'preview-remove-btn';
-        rm.setAttribute('aria-label', 'Remove quotation ' + (i + 1));
-        rm.title = 'Remove';
-        rm.innerHTML = '<i class="bi bi-x-lg"></i>';
-        rm.addEventListener('click', function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          try {
-            var dt = new DataTransfer();
-            Array.prototype.forEach.call(input.files, function(f, k) { if (k !== i) dt.items.add(f); });
-            input.files = dt.files;
-          } catch (err) { input.value = ''; }
-          input.dispatchEvent(new Event('change'));
-        });
-        card.appendChild(rm);
-
-        if (file.type.startsWith('image/')) {
-          var img = document.createElement('img');
-          img.style.cssText = 'width:100px;height:80px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;';
-          var reader = new FileReader();
-          reader.onload = function(e) { img.src = e.target.result; };
-          reader.readAsDataURL(file);
-          card.appendChild(img);
-        } else {
-          var icon = document.createElement('div');
-          icon.style.cssText = 'width:100px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #dee2e6;background:#f8f9fa;';
-          icon.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger" style="font-size:2rem;"></i>';
-          card.appendChild(icon);
-        }
-
-        var label = document.createElement('div');
-        label.style.cssText = 'font-size:.7rem;color:#6b7280;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px;';
-        label.title = file.name;
-        label.textContent = 'Quote ' + (i + 1);
-        card.appendChild(label);
-        grid.appendChild(card);
-      });
-
-      if (files.length > 0) {
-        var counter = document.createElement('div');
-        counter.style.cssText = 'font-size:.8rem;color:#6b7280;margin-top:6px;clear:both;';
-        counter.textContent = files.length + ' of ' + MAX + ' quotation(s) selected';
-        grid.appendChild(counter);
-      }
-    });
-  })();
+  /* ── Garage Quotations preview + "+ Add More" are wired further below
+        (see "+ Add More buttons" section) so multi-select and incremental
+        adding share a single implementation. ── */
 
   /* ───── Form submit ───── */
   const form = document.getElementById('claimForm');
@@ -1645,3 +1651,323 @@ document.addEventListener('DOMContentLoaded', function() {
   })();
 </script>
 {% endblock %}
+
+{# ── Lightbox — click any preview thumbnail to view full size ── #}
+<div id="previewLightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+  <button id="previewLightboxClose" aria-label="Close preview"><i class="bi bi-x-lg"></i></button>
+  <img id="previewLightboxImg" src="" alt="Full-size preview">
+  <div id="previewLightboxCaption"></div>
+</div>
+
+<script>
+/* ── Lightbox ── */
+(function () {
+  var lb      = document.getElementById('previewLightbox');
+  var lbImg   = document.getElementById('previewLightboxImg');
+  var lbCap   = document.getElementById('previewLightboxCaption');
+  var lbClose = document.getElementById('previewLightboxClose');
+  if (!lb) return;
+
+  function openLightbox(src, caption) {
+    lbImg.src = src;
+    lbCap.textContent = caption || '';
+    lb.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeLightbox() {
+    lb.classList.remove('open');
+    document.body.style.overflow = '';
+    // Revoke blob URLs created specifically for the lightbox to avoid leaks
+    if (lbImg.src && lbImg.src.startsWith('blob:')) {
+      // Don't revoke — the same blob URL is used by the thumbnail grid.
+      // Revoking here would break the thumbnail. Leave it to revokeUrlsFor().
+    }
+    lbImg.src = '';
+  }
+
+  lbClose.addEventListener('click', closeLightbox);
+  lb.addEventListener('click', function (e) {
+    if (e.target === lb) closeLightbox();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && lb.classList.contains('open')) closeLightbox();
+  });
+
+  // Wire up — delegate clicks on .accident-preview-card img and
+  // .preview-card img anywhere on the page.
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest('.accident-preview-card img, .preview-card img');
+    if (!img) {
+      // Also handle clicks on the card itself when image fills it
+      var card = e.target.closest('.accident-preview-card, .preview-card');
+      if (card) img = card.querySelector('img');
+    }
+    if (img && img.src && !e.target.closest('.preview-remove-btn')) {
+      e.preventDefault();
+      var caption = img.alt || img.closest('.accident-preview-card, .preview-card')
+                                  ?.querySelector('.preview-caption')?.textContent || '';
+      openLightbox(img.src, caption);
+    }
+  });
+
+  // Expose globally so makeCard can call it too
+  window._openLightbox = openLightbox;
+})();
+
+/* ── + Add More buttons ─────────────────────────────────────────────────────
+   Accident images, Garage Quotations, and Medical Reports each get a
+   "+ Add More" button that triggers the same hidden <input> so the user
+   doesn't have to interact with the native file picker directly.
+   The button is disabled when the max (5) is already reached.
+── */
+(function () {
+  var MAX = 5;
+
+  function makeAddMoreBtn(label) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'add-more-btn';
+    btn.innerHTML = '<i class="bi bi-plus-circle-fill"></i> ' + (label || 'Add More');
+    return btn;
+  }
+
+  function updateBtnState(btn, currentCount) {
+    btn.disabled = currentCount >= MAX;
+    btn.title = btn.disabled ? 'Maximum ' + MAX + ' files reached' : '';
+  }
+
+  // ── 1. Accident Images ──────────────────────────────────────────────────
+  (function () {
+    var input = document.getElementById('accidentImagesInput');
+    var grid  = document.getElementById('imagePreviewGrid');
+    if (!input || !grid) return;
+
+    var btn = makeAddMoreBtn('Add More Photos');
+    input.closest('div').appendChild(btn);
+
+    // Track accumulated files across multiple picks using DataTransfer.
+    // Each time the user picks new files via the + button, we merge them
+    // with whatever was already selected (up to MAX=5) rather than replacing.
+    var accumulated = new DataTransfer();
+    var _fromBtn = false;
+
+    btn.addEventListener('click', function () {
+      _fromBtn = true;
+      input.click();
+    });
+
+    input.addEventListener('change', function () {
+      if (_fromBtn) {
+        // Merge new picks into accumulated set
+        Array.prototype.forEach.call(input.files, function (f) {
+          if (accumulated.files.length < 5) {
+            accumulated.items.add(f);
+          }
+        });
+        input.files = accumulated.files;
+        _fromBtn = false;
+      } else {
+        // Fresh pick from the native input (not + button) — reset accumulated
+        accumulated = new DataTransfer();
+        Array.prototype.forEach.call(input.files, function (f) {
+          accumulated.items.add(f);
+        });
+      }
+      updateBtnState(btn, input.files ? input.files.length : 0);
+    });
+
+    // Keep accumulated in sync when user removes a file via the × button
+    var _origRemove = window.removeFileAtIndex;
+    input.addEventListener('change', function () {
+      // Rebuild accumulated from whatever is currently in input.files
+      // (handles the case where removeFileAtIndex cleared a slot)
+      var dt = new DataTransfer();
+      Array.prototype.forEach.call(input.files, function (f) { dt.items.add(f); });
+      accumulated = dt;
+    });
+
+    function refresh() {
+      updateBtnState(btn, input.files ? input.files.length : 0);
+    }
+    refresh();
+  })();
+
+  // ── 2. Garage Quotations ────────────────────────────────────────────────
+  // Several quotations can be uploaded (up to MAX). The native picker lets the
+  // user select multiple files at once; the "+ Add More Quotations" button lets
+  // them add further files incrementally by merging each new pick with the ones
+  // already selected rather than replacing them.
+  (function () {
+    var input  = document.getElementById('id_garage_quotation_extra');
+    if (!input) return;
+    var grid   = document.getElementById('garageQuotationPreviewGrid');
+    var errBox = document.getElementById('garageQuotationError');
+
+    var btn = makeAddMoreBtn('Add More Quotations');
+    input.parentNode.insertBefore(btn, input.nextSibling);
+
+    var accumulated = new DataTransfer();
+    var _fromBtn = false;
+
+    // Object URLs created for the current preview set; revoked before each
+    // re-render so non-image (PDF) previews don't leak.
+    var _objs = [];
+
+    function render() {
+      if (!grid) return;
+      _objs.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+      _objs = [];
+      grid.innerHTML = '';
+      var files = input.files || [];
+      Array.prototype.forEach.call(files, function (file, i) {
+        var card = document.createElement('div');
+        card.className = 'preview-card position-relative';
+        card.style.cssText = 'display:inline-block;margin:4px;vertical-align:top;width:100px;text-align:center;';
+
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'preview-remove-btn';
+        rm.setAttribute('aria-label', 'Remove quotation ' + (i + 1));
+        rm.title = 'Remove';
+        rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+        rm.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          try {
+            var dt = new DataTransfer();
+            Array.prototype.forEach.call(input.files, function (f, k) { if (k !== i) dt.items.add(f); });
+            input.files = dt.files;
+          } catch (err) { input.value = ''; }
+          accumulated = new DataTransfer();
+          Array.prototype.forEach.call(input.files, function (f) { accumulated.items.add(f); });
+          render();
+          updateBtnState(btn, input.files.length);
+        });
+        card.appendChild(rm);
+
+        if (file.type.startsWith('image/')) {
+          // Image quotation — thumbnail that enlarges in the lightbox on click.
+          var img = document.createElement('img');
+          img.style.cssText = 'width:100px;height:80px;object-fit:cover;border-radius:6px;border:1px solid #dee2e6;cursor:pointer;';
+          img.alt = 'Quotation ' + (i + 1) + ' — ' + file.name;
+          img.title = 'Click to preview';
+          var reader = new FileReader();
+          reader.onload = function (e) { img.src = e.target.result; };
+          reader.readAsDataURL(file);
+          card.appendChild(img);
+        } else {
+          // Non-image (e.g. PDF) quotation — clicking opens it in a new tab.
+          var url = null;
+          try { url = URL.createObjectURL(file); } catch (e) {}
+          if (url) _objs.push(url);
+
+          var icon = document.createElement('div');
+          icon.style.cssText = 'width:100px;height:80px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #dee2e6;background:#f8f9fa;cursor:pointer;';
+          icon.title = 'Click to preview';
+          icon.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger" style="font-size:2rem;"></i>';
+          card.appendChild(icon);
+          card.style.cursor = 'pointer';
+          (function (u) {
+            card.addEventListener('click', function (e) {
+              if (e.target.closest('.preview-remove-btn')) return;
+              e.preventDefault();
+              if (u) window.open(u, '_blank');
+            });
+          })(url);
+        }
+
+        var label = document.createElement('div');
+        label.style.cssText = 'font-size:.7rem;color:#6b7280;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px;';
+        label.title = file.name;
+        label.textContent = 'Quote ' + (i + 1);
+        card.appendChild(label);
+        grid.appendChild(card);
+      });
+
+      if (files.length > 0) {
+        var counter = document.createElement('div');
+        counter.style.cssText = 'font-size:.8rem;color:#6b7280;margin-top:6px;clear:both;';
+        counter.textContent = files.length + ' of ' + MAX + ' quotation(s) selected — click any quotation to preview it';
+        grid.appendChild(counter);
+      }
+    }
+
+    btn.addEventListener('click', function () { _fromBtn = true; input.click(); });
+
+    input.addEventListener('change', function () {
+      var merged = new DataTransfer();
+      if (_fromBtn) {
+        Array.prototype.forEach.call(accumulated.files, function (f) {
+          if (merged.files.length < MAX) merged.items.add(f);
+        });
+      }
+      Array.prototype.forEach.call(input.files, function (f) {
+        if (merged.files.length < MAX) merged.items.add(f);
+      });
+      _fromBtn = false;
+      accumulated = merged;
+      input.files = merged.files;
+      if (errBox) {
+        errBox.style.setProperty('display', 'none', 'important');
+        errBox.textContent = '';
+      }
+      render();
+      updateBtnState(btn, input.files.length);
+    });
+
+    updateBtnState(btn, 0);
+  })();
+
+  // ── 3. Multi-image document uploads ─────────────────────────────────────
+  // Every image upload except the driver's licence photos supports multiple
+  // images; each such field gets its own "+ Add More" button that lets the
+  // user add further files on top of the ones already selected (up to MAX).
+  [
+    { id: 'id_nrc_front',                         label: 'Add NRC Photo' },
+    { id: 'id_nrc_back',                          label: 'Add NRC Photo' },
+    { id: 'id_police_report',                     label: 'Add More Pages' },
+    { id: 'id_third_party_white_book',            label: 'Add More Pages' },
+    { id: 'id_other_property_image',              label: 'Add More Photos' },
+    { id: 'id_personal_injury_medical_report',    label: 'Add Another Report' },
+    { id: 'id_tp_personal_injury_medical_report', label: 'Add Another Report' },
+    { id: 'id_tp_injury_medical_report',          label: 'Add Another Report' },
+  ].forEach(function (cfg) {
+    var input = document.getElementById(cfg.id);
+    if (!input) return;
+
+    var btn = makeAddMoreBtn(cfg.label);
+    input.parentNode.insertBefore(btn, input.nextSibling);
+
+    // The input allows selecting several files at once; the "+" button lets
+    // the user add more incrementally by merging each new pick with whatever
+    // was already selected (up to MAX). Picks made directly via the native
+    // input (or via the × remove buttons) replace the accumulated set, mirroring
+    // the accident-images behaviour.
+    var accumulated = new DataTransfer();
+    var _fromBtn = false;
+
+    btn.addEventListener('click', function () {
+      _fromBtn = true;
+      input.click();
+    });
+
+    input.addEventListener('change', function () {
+      var merged = new DataTransfer();
+      if (_fromBtn) {
+        Array.prototype.forEach.call(accumulated.files, function (f) {
+          if (merged.files.length < MAX) merged.items.add(f);
+        });
+      }
+      Array.prototype.forEach.call(input.files, function (f) {
+        if (merged.files.length < MAX) merged.items.add(f);
+      });
+      _fromBtn = false;
+      accumulated = merged;
+      input.files = merged.files;
+      updateBtnState(btn, merged.files.length);
+    });
+
+    updateBtnState(btn, 0);
+  });
+})();
+</script>

@@ -435,6 +435,29 @@
   <!-- ── Body ── -->
   <div class="doc-body">
 
+    {% if errors %}
+    <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:14px 18px;margin-bottom:24px;">
+      <div style="font-weight:700;color:#b91c1c;font-size:.88rem;margin-bottom:6px;">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i>Please correct the following before submitting:
+      </div>
+      <ul style="margin:0;padding-left:20px;color:#b91c1c;font-size:.82rem;">
+        {% for err in errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if post_inspection %}
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 18px;margin-bottom:24px;">
+      <div style="font-weight:700;color:#1d4ed8;font-size:.88rem;margin-bottom:4px;">
+        <i class="bi bi-clipboard-check-fill me-1"></i>Physical Inspection Approved
+      </div>
+      <div style="color:#1e40af;font-size:.82rem;">
+        Your request for a physical inspection has been approved. Inspect the vehicle and complete
+        the quotation below using the prices confirmed after inspection.
+      </div>
+    </div>
+    {% endif %}
+
     <!-- From / To -->
     <div class="info-grid">
       <div class="info-block">
@@ -448,26 +471,6 @@
         <div class="value">{{ qr.display_garage_name }}</div>
         <div class="sub">Automotive Repair Garage</div>
       </div>
-    </div>
-
-    <!-- Vehicle Details -->
-    <div class="section-title"><i class="bi bi-car-front me-1"></i>Vehicle Details</div>
-    <div class="info-grid" style="margin-bottom:28px;">
-      <div class="info-block">
-        <div class="label">Make &amp; Model</div>
-        <div class="value">
-          {{ qr.claim.car_make|default:"—" }} {{ qr.claim.car_model|default:"" }}
-          {% if qr.claim.car_year %}({{ qr.claim.car_year }}){% endif %}
-        </div>
-      </div>
-      {% if qr.claim.car_registration_number %}
-      <div class="info-block">
-        <div class="label">Registration Number</div>
-        <div class="value" style="text-transform:uppercase;letter-spacing:.05em;">
-          {{ qr.claim.car_registration_number }}
-        </div>
-      </div>
-      {% endif %}
     </div>
 
     <!-- Damage images -->
@@ -524,6 +527,22 @@
         Tick any applicable works — they will be added as line items automatically. Enter the price for each ticked item.
       </p>
       <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+        <!-- Physical Inspection — always first; requesting it defers pricing until after inspection -->
+        {% if not post_inspection %}
+        <div class="suggested-work-row" id="inspection-row"
+             style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid #f1f5f9;background:#fffbeb;transition:background .15s;">
+          <input type="checkbox" id="physical_inspection" name="physical_inspection"
+                 onchange="toggleInspection(this)"
+                 style="width:16px;height:16px;cursor:pointer;accent-color:#d97706;flex-shrink:0;">
+          <label for="physical_inspection" style="flex:1;font-size:.85rem;font-weight:700;color:#92400e;cursor:pointer;margin:0;">
+            <i class="bi bi-clipboard-check me-1"></i>Physical Inspection
+            <span style="display:block;font-weight:400;font-size:.72rem;color:#a16207;margin-top:2px;">
+              Request an on-site inspection before quoting. The vehicle will be assessed and you
+              then complete the quotation using this same link.
+            </span>
+          </label>
+        </div>
+        {% endif %}
         {% for work in suggested_works_list %}
         <div class="suggested-work-row" style="display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid #f1f5f9;background:#fff;transition:background .15s;"
              onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
@@ -552,6 +571,7 @@
     <form method="post" novalidate id="quotation-form">
       {% csrf_token %}
 
+      <div id="pricing-sections">
       <div class="section-title"><i class="bi bi-list-ul me-1"></i>Quotation Line Items</div>
       <p style="font-size:.78rem;color:#64748b;margin-bottom:14px;">
         List each part or service separately. Click <strong>+ Add Item</strong> to add more rows.
@@ -708,6 +728,7 @@
           </tr>
         </table>
       </div>
+      </div><!-- /pricing-sections -->
 
       <!-- Notes -->
       <div class="section-title"><i class="bi bi-chat-left-text me-1"></i>Additional Notes</div>
@@ -732,13 +753,17 @@
       <!-- Signature area -->
       <div class="info-grid" style="margin-bottom:28px;">
         <div class="info-block">
-          <div class="label">Submitted By (Garage)</div>
-          <div style="border-bottom:1px solid #e2e8f0;padding-bottom:20px;margin-top:20px;"></div>
-          <div class="sub" style="margin-top:6px;">Authorised Signatory</div>
+          <div class="label">Submitted By (Garage) <span style="color:#dc2626;">*</span></div>
+          <input type="text" name="garage_signatory" required
+                 value="{{ submitted_garage_signatory }}"
+                 style="width:100%;border:none;border-bottom:1px solid #e2e8f0;padding:6px 0;font-size:.88rem;font-weight:600;color:#0f172a;outline:none;background:transparent;margin-top:14px;"
+                 placeholder="e.g. Kafue Auto Repairs Ltd">
+          <div class="sub" style="margin-top:6px;">Authorised Signatory / Garage name</div>
         </div>
         <div class="info-block">
-          <div class="label">Full Name of Quotation Preparer</div>
-          <input type="text" name="preparer_name"
+          <div class="label">Full Name of Quotation Preparer <span style="color:#dc2626;">*</span></div>
+          <input type="text" name="preparer_name" required
+                 value="{{ submitted_preparer_name }}"
                  style="width:100%;border:none;border-bottom:1px solid #e2e8f0;padding:6px 0;font-size:.88rem;font-weight:600;color:#0f172a;outline:none;background:transparent;margin-top:14px;"
                  placeholder="e.g. John Banda">
           <div class="sub" style="margin-top:6px;">Person who prepared this quotation</div>
@@ -746,8 +771,8 @@
       </div>
 
       <!-- Submit -->
-      <button type="submit" class="submit-btn" onclick="return prepareSubmit()">
-        <i class="bi bi-send-fill me-2"></i>Submit Quotation to FraudGuard Insurance
+      <button type="submit" class="submit-btn" id="submit-btn" onclick="return prepareSubmit()">
+        <i class="bi bi-send-fill me-2"></i><span id="submit-btn-label">Submit Quotation to FraudGuard Insurance</span>
       </button>
 
       <p style="text-align:center;font-size:.72rem;color:#94a3b8;margin-top:12px;margin-bottom:0;">
@@ -938,7 +963,31 @@
     calcTotal();
   }
 
+  function toggleInspection(cb) {
+    const pricing = document.getElementById('pricing-sections');
+    const label   = document.getElementById('submit-btn-label');
+    const row     = document.getElementById('inspection-row');
+    if (cb.checked) {
+      // Defer pricing: hide the line items and totals, repurpose the submit button.
+      if (pricing) pricing.style.display = 'none';
+      if (label)   label.textContent = 'Request Physical Inspection';
+      if (row)     row.style.background = '#fef3c7';
+      // Clear any suggested-works selections so they are not sent alongside the request.
+      document.querySelectorAll('.suggested-cb').forEach(x => { if (x.checked) x.click(); });
+    } else {
+      if (pricing) pricing.style.display = '';
+      if (label)   label.textContent = 'Submit Quotation to FraudGuard Insurance';
+      if (row)     row.style.background = '#fffbeb';
+    }
+  }
+
   function prepareSubmit() {
+    // Requesting a physical inspection defers pricing — submit the request as-is.
+    const insp = document.getElementById('physical_inspection');
+    if (insp && insp.checked) {
+      return true;
+    }
+
     // Serialise line items into JSON for the notes field
     const items = [];
     document.querySelectorAll('#line-items-body .line-item-row').forEach(row => {

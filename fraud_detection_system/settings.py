@@ -36,11 +36,23 @@ ALLOWED_HOSTS = config(
     cast=Csv()
 )
 
+# Railway injects RAILWAY_PUBLIC_DOMAIN automatically — add it so Django
+# doesn't reject requests to the *.up.railway.app URL.
+_railway_domain = os.environ.get('RAILWAY_PUBLIC_DOMAIN', '')
+if _railway_domain and _railway_domain not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_railway_domain)
+
 CSRF_TRUSTED_ORIGINS = config(
     'CSRF_TRUSTED_ORIGINS',
     default='http://localhost:8000,http://127.0.0.1:8000,https://*.trycloudflare.com,http://*.trycloudflare.com,https://*.loca.lt,https://*.ngrok-free.app,https://*.ngrok.io,https://*.serveousercontent.com,https://*.lhr.life,https://*.up.railway.app',
     cast=Csv()
 )
+
+# Always trust the Railway public domain for CSRF
+if _railway_domain:
+    _railway_origin = f'https://{_railway_domain}'
+    if _railway_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_railway_origin)
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
@@ -83,6 +95,9 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Tab-session middleware — must come AFTER AuthenticationMiddleware so it
+    # can override request.user with the tab-specific authenticated user.
+    'claims.middleware.TabSessionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'claims.middleware.NoCacheMiddleware',

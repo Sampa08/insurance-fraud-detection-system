@@ -615,6 +615,7 @@ class Claim(models.Model):
         # --- Rule 3: Third Party driver's licence expired ------------------
         tp_images = [
             ('third_party_drivers_license_front', "Third Party Driver's Licence (front)"),
+            ('third_party_drivers_license_back',  "Third Party Driver's Licence (back)"),
         ]
         for field, label in tp_images:
             image_field = getattr(self, field, None)
@@ -639,8 +640,9 @@ class Claim(models.Model):
                 continue
 
         # --- Rule 4: Damage detection in images -----------------------------
-        # Check if the system has detected any vehicle damage on uploaded pictures.
-        images = self.images.all()
+        # Only count accident images — garage quotation images are documents,
+        # not evidence photos, and should not be run through damage detection.
+        images = self.images.filter(image_type='accident')
         if not images:
             reasons.append({
                 'code': 'no_images_uploaded',
@@ -730,14 +732,20 @@ class Claim(models.Model):
 
         tp_checks = [
             ('third_party_drivers_license_front', "Third Party Driver's Licence (front)"),
+            ('third_party_drivers_license_back',  "Third Party Driver's Licence (back)"),
         ]
+        tp_image_uploaded = any(getattr(self, f, None) for f, _ in tp_checks)
+        tp_factor_added = False
+
         for field, label in tp_checks:
             image_field = getattr(self, field, None)
             if not image_field:
                 continue
             try:
                 ocr = self._cached_ocr_result(field, label)
-                if ocr and ocr.get('status') == 'passed':
+                if not ocr:
+                    continue
+                if ocr.get('status') == 'passed':
                     expiry = ocr.get('expiry_date')
                     expiry_text = (
                         f" (valid until {expiry.strftime('%Y-%m-%d')})"
@@ -749,9 +757,35 @@ class Claim(models.Model):
                         'label': "Third Party Licence Valid",
                         'text': f"{label} — not expired{expiry_text}.",
                     })
+                    tp_factor_added = True
+                    break
+                elif ocr.get('status') == 'inconclusive':
+                    factors.append({
+                        'type': 'warning',
+                        'icon': 'bi-people',
+                        'label': "Third Party Licence — Manual Review Needed",
+                        'text': (
+                            f"{label} — OCR could not determine the expiry date. "
+                            f"Please verify the licence manually before approving."
+                        ),
+                    })
+                    tp_factor_added = True
                     break
             except Exception:
                 continue
+
+        # If TP images were uploaded but no OCR result exists yet, flag for manual review
+        if tp_image_uploaded and not tp_factor_added:
+            factors.append({
+                'type': 'warning',
+                'icon': 'bi-people',
+                'label': "Third Party Licence — Not Yet Analysed",
+                'text': (
+                    "Third party licence images were uploaded but OCR analysis "
+                    "has not completed. Please open this claim via the claims list "
+                    "to run analysis, or verify the licence manually."
+                ),
+            })
 
         if not claimant_checked:
             factors.append({
@@ -761,8 +795,8 @@ class Claim(models.Model):
                 'text': 'No expired driver licence was detected on the uploaded documents.',
             })
 
-        # Check for damage detection
-        images = self.images.all()
+        # Check for damage detection — accident images only
+        images = self.images.filter(image_type='accident')
         if images:
             parts_detected = []
             for img in images:
@@ -941,12 +975,44 @@ class Claim(models.Model):
             return ''
         return self.opened_by.get_full_name() or self.opened_by.username
 
+    @property
+    def has_overdue_inspection(self):
+        """
+        True when any of this claim's quotation requests has an approved
+        physical inspection that has passed its 2-week deadline.
+        """
+        return self.quotation_requests.filter(
+            status='inspection_approved',
+            inspection_deadline__lt=timezone.now(),
+        ).exists()
+
 
 class ClaimImage(models.Model):
     claim = models.ForeignKey(
         Claim,
         on_delete=models.CASCADE,
         related_name='images'
+    )
+    IMAGE_TYPE_CHOICES = [
+        ('accident',          'Accident Evidence'),
+        ('quotation',         'Garage Quotation'),
+        # Extra document images beyond the first file (which is stored on the
+        # corresponding single ImageField on Claim). Each mirrors a claim-form
+        # upload field so reviewers can see every image a claimant attached.
+        ('nrc_front',         'NRC (Front)'),
+        ('nrc_back',          'NRC (Back)'),
+        ('police_report',     'Police Report'),
+        ('white_book',        'Third-Party White Book'),
+        ('other_property',    'Other Property Damage'),
+        ('medical_report',    'Medical Report'),
+        ('tp_medical_report', 'Third-Party Medical Report'),
+        ('tp_injury_report',  'Third-Party Injury Report'),
+    ]
+    image_type = models.CharField(
+        max_length=20,
+        choices=IMAGE_TYPE_CHOICES,
+        default='accident',
+        help_text='Whether this image is accident evidence, a garage quotation or an extra document.',
     )
     image = models.ImageField(
         upload_to='claim_images/%Y/%m/%d/',
@@ -1247,10 +1313,13 @@ class QuotationRequest(models.Model):
     no phone calls, no off-system negotiations.
     """
     STATUS_CHOICES = [
-        ('sent',      'Sent'),
-        ('responded', 'Responded'),
-        ('approved',  'Approved'),
-        ('expired',   'Expired'),
+        ('sent',                 'Sent'),
+        ('inspection_requested', 'Inspection Requested'),
+        ('inspection_approved',  'Inspection Approved'),
+        ('inspection_rejected',  'Inspection Rejected'),
+        ('responded',            'Responded'),
+        ('approved',             'Approved'),
+        ('expired',              'Expired'),
     ]
 
     # Core relationships
@@ -1288,6 +1357,22 @@ class QuotationRequest(models.Model):
     garage_notes        = models.TextField(blank=True, default='',
                                            verbose_name='Additional Notes from Garage')
 
+    # Person / garage that submitted the quotation (both mandatory on submit)
+    garage_signatory    = models.CharField(max_length=200, blank=True, default='',
+                                           verbose_name='Submitted By (Garage)')
+    preparer_name       = models.CharField(max_length=200, blank=True, default='',
+                                           verbose_name='Full Name of Quotation Preparer')
+
+    # Physical inspection workflow
+    inspection_requested_at = models.DateTimeField(null=True, blank=True)
+    inspection_deadline     = models.DateTimeField(null=True, blank=True)
+    inspection_decided_at   = models.DateTimeField(null=True, blank=True)
+    inspection_decided_by   = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='inspection_decisions'
+    )
+    overdue_notified_at     = models.DateTimeField(null=True, blank=True)
+
     # Approval
     approved_at         = models.DateTimeField(null=True, blank=True)
     approved_by         = models.ForeignKey(
@@ -1315,6 +1400,18 @@ class QuotationRequest(models.Model):
         if self.labour_cost is not None and self.parts_cost is not None:
             return f'K{(self.labour_cost + self.parts_cost):,.2f}'
         return '—'
+
+    @property
+    def is_inspection_overdue(self):
+        """
+        True when an approved physical inspection has passed its 2-week deadline
+        and the garage has not yet submitted the (post-inspection) quotation.
+        """
+        return (
+            self.status == 'inspection_approved'
+            and self.inspection_deadline is not None
+            and timezone.now() > self.inspection_deadline
+        )
 
 
 class GarageInvoice(models.Model):

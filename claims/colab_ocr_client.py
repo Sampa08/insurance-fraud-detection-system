@@ -84,7 +84,10 @@ _CLOUD_OCR_OVERALL_TIMEOUT_S = 15.0
 # backend returns None, we remember that for this many seconds so the
 # next licence image (or the next page load) skips straight to local
 # OCR instead of re-probing every dead backend again.
-_CLOUD_OCR_ALL_FAILED_TTL_S = 60.0
+# Set to 5 seconds — short enough that each licence image on the same
+# claim gets a fresh OCR.space attempt rather than being skipped for
+# a full minute after one failure.
+_CLOUD_OCR_ALL_FAILED_TTL_S = 5.0
 _cloud_ocr_all_failed_until: float = 0.0
 
 
@@ -336,27 +339,32 @@ def _get_ocrspace_key() -> str | None:
     Free tier: 25,000 requests/month, no credit card required.
     Get a key at: https://ocr.space/ocrapi
     """
+    # Try os.environ first, then fall back to python-decouple so the key
+    # is found regardless of whether the .env file has been loaded into
+    # the process environment yet.
     key = os.environ.get('OCRSPACE_API_KEY', '').strip()
+    if not key:
+        try:
+            from decouple import config as _decouple_config
+            key = _decouple_config('OCRSPACE_API_KEY', default='').strip()
+        except Exception:
+            pass
     return key if key else None
 
 
 def _active_mode() -> str:
-    """Return 'tunnel' | 'textract' | 'azure' | 'ocrspace' | 'gemini' | ''."""
-    if _get_tunnel_url():
-        return 'tunnel'
-    if _get_aws_keys()[0] is not None:
-        return 'textract'
-    if _get_azure_keys()[0] is not None:
-        return 'azure'
+    """Return 'ocrspace' if configured, else ''.
+    All other backends are disabled — OCR.space is the sole provider.
+    """
     if _get_ocrspace_key():
         return 'ocrspace'
-    if _get_api_key():
-        return 'gemini'
     return ''
 
 
 def _all_configured_modes() -> list[str]:
-    """Return every configured cloud backend in priority order."""
+    """Return configured cloud backends in priority order.
+    Restricted to OCR.space only — all other backends are disabled.
+    """
     modes = []
     if _get_ocrspace_key():
         modes.append('ocrspace')
