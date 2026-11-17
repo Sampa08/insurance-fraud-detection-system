@@ -35,6 +35,11 @@ staticfiles/
 *.pth
 *.weights
 
+# ML training datasets and run outputs — large data artifacts, not source code
+ml/datasets/
+claims/ml/datasets/
+runs/
+
 # Debug / run logs
 .dbg/
 .run_logs/
