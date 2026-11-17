@@ -258,7 +258,9 @@ if EMAIL_BACKEND != 'django.core.mail.backends.console.EmailBackend':
     EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
     DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER)
 
-# Optional: S3-backed media storage for production-scale uploads
+# S3-backed media storage for persistent uploads on Railway/production.
+# Works with AWS S3 and any S3-compatible service (Cloudflare R2, MinIO, etc.).
+# Activate by setting USE_S3=True plus the AWS_* env vars in Railway.
 USE_S3 = config('USE_S3', default=False, cast=bool)
 if USE_S3:
     INSTALLED_APPS += ['storages']
@@ -266,9 +268,18 @@ if USE_S3:
     AWS_SECRET_ACCESS_KEY = config('AWS_SECRET_ACCESS_KEY', default='')
     AWS_STORAGE_BUCKET_NAME = config('AWS_STORAGE_BUCKET_NAME', default='')
     AWS_S3_REGION_NAME = config('AWS_S3_REGION_NAME', default='us-east-1')
+    # Optional custom endpoint for S3-compatible services (R2, MinIO, Backblaze)
+    AWS_S3_ENDPOINT_URL = config('AWS_S3_ENDPOINT_URL', default='')
     AWS_S3_FILE_OVERWRITE = False
     AWS_DEFAULT_ACL = None
+    # Public URLs without expiring query-string auth — bucket must allow public reads
+    AWS_QUERYSTRING_AUTH = False
     DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+    # Point MEDIA_URL at the bucket so template tags generate correct public links
+    if AWS_S3_ENDPOINT_URL:
+        MEDIA_URL = f"{AWS_S3_ENDPOINT_URL.rstrip('/')}/{AWS_STORAGE_BUCKET_NAME}/"
+    else:
+        MEDIA_URL = f"https://{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com/"
 
 UNFOLD = {
     "SITE_TITLE": "Insurance Fraud System Admin",
