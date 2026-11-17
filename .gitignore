@@ -29,10 +29,10 @@ staticfiles/
 .env.*
 !.env.example
 
-# ML model weights — too large for git (re-download or store in S3)
-*.pt
-*.onnx
+# ML model weights — production .pt models are committed to the repo.
+# Other weight formats and training checkpoints (runs/) stay out.
 *.pth
+*.onnx
 *.weights
 
 # ML training datasets and run outputs — large data artifacts, not source code
