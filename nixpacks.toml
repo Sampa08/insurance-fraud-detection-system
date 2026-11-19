@@ -1,9 +1,0 @@
-# Nixpacks build config — system-level dependencies needed by the app.
-# Read automatically by Railway's Nixpacks builder.
-[phases.setup]
-aptPkgs = [
-  "tesseract-ocr",
-  "libgl1",
-  "libglib2.0-0",
-  "libheif-dev",
-]
