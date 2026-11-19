@@ -4,6 +4,6 @@
 nixPkgs = [
   "tesseract",
   "libGL",
-  "libglib",
+  "glib",
   "libheif",
 ]
