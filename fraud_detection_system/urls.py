@@ -65,9 +65,12 @@ urlpatterns = [
     path('invoice/submit/<uuid:token>/', views.invoice_submit, name='invoice_submit'),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(
-        settings.MEDIA_URL,
-        document_root=settings.MEDIA_ROOT
-    )
+# Serve media files in both development and production.
+# In production on Railway, files are on the persistent volume at /app/media.
+from django.views.static import serve
+from django.urls import re_path
+
+urlpatterns += [
+    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+]
 
