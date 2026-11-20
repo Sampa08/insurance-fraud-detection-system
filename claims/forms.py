@@ -605,6 +605,11 @@ class SetOwnPasswordForm(forms.Form):
     def clean_new_password1(self):
         password = self.cleaned_data.get('new_password1')
         if password:
+            # Reject if the new password is the same as the current admin-set one
+            if self.user.check_password(password):
+                raise forms.ValidationError(
+                    'Your new password must be different from the temporary password assigned by the admin.'
+                )
             # Run all AUTH_PASSWORD_VALIDATORS including EmployeePasswordValidator
             validate_password(password, self.user)
         return password
