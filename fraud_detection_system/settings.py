@@ -275,8 +275,12 @@ if USE_S3:
     # Public URLs without expiring query-string auth — bucket must allow public reads
     AWS_QUERYSTRING_AUTH = False
     DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
-    # Point MEDIA_URL at the bucket so template tags generate correct public links
-    if AWS_S3_ENDPOINT_URL:
+    # For Cloudflare R2, use the public r2.dev URL for MEDIA_URL (not the storage endpoint)
+    # Set AWS_S3_PUBLIC_URL in env to override (e.g. https://pub-xxx.r2.dev)
+    _r2_public_url = config('AWS_S3_PUBLIC_URL', default='')
+    if _r2_public_url:
+        MEDIA_URL = _r2_public_url.rstrip('/') + '/'
+    elif AWS_S3_ENDPOINT_URL:
         MEDIA_URL = f"{AWS_S3_ENDPOINT_URL.rstrip('/')}/{AWS_STORAGE_BUCKET_NAME}/"
     else:
         MEDIA_URL = f"https://{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com/"
