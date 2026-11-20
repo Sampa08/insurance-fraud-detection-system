@@ -157,7 +157,7 @@
                 <!-- Role -->
                 <td style="padding:.85rem 1rem;vertical-align:middle;">
                   <span class="badge-role {% if u.is_superuser %}badge-superuser{% elif u.is_staff %}badge-staff{% else %}badge-user{% endif %}">
-                    {% if u.is_superuser %}Superuser{% elif u.is_staff %}Staff{% else %}User{% endif %}
+                    {% if u.is_superuser %}Admin{% elif u.is_staff %}Staff{% else %}User{% endif %}
                   </span>
                 </td>
                 <!-- Joined -->
