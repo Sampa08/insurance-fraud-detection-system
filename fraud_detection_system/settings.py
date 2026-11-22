@@ -251,12 +251,13 @@ EMAIL_BACKEND = config(
     default='django.core.mail.backends.console.EmailBackend'
 )
 if EMAIL_BACKEND != 'django.core.mail.backends.console.EmailBackend':
-    EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
-    EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
-    EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
-    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+    EMAIL_HOST = config('EMAIL_HOST', default='smtp.resend.com')
+    EMAIL_PORT = config('EMAIL_PORT', default=465, cast=int)
+    EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=False, cast=bool)
+    EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=True, cast=bool)
+    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='resend')
     EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
-    DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER)
+    DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='FraudGuard Claims <onboarding@resend.dev>')
 
 # S3-backed media storage for persistent uploads on Railway/production.
 # Works with AWS S3 and any S3-compatible service (Cloudflare R2, MinIO, etc.).
