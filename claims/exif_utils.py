@@ -12,7 +12,9 @@ def _parse_exif_datetime(value):
     if isinstance(value, bytes):
         value = value.decode(errors='ignore')
     try:
-        return datetime.strptime(str(value), '%Y:%m:%d %H:%M:%S')
+        from django.utils import timezone as _tz
+        naive = datetime.strptime(str(value), '%Y:%m:%d %H:%M:%S')
+        return _tz.make_aware(naive)
     except (ValueError, TypeError):
         return None
 
@@ -23,6 +25,8 @@ def _to_float(value):
     if isinstance(value, Fraction):
         return float(value)
     if hasattr(value, 'numerator') and hasattr(value, 'denominator'):
+        if value.denominator == 0:
+            return None
         return float(value.numerator) / float(value.denominator)
     return float(value)
 
