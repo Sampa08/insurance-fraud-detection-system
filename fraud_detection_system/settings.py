@@ -250,6 +250,8 @@ EMAIL_BACKEND = config(
     'EMAIL_BACKEND',
     default='django.core.mail.backends.console.EmailBackend'
 )
+# Resend HTTP API key — used by fraud_detection_system.resend_backend
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
 if EMAIL_BACKEND != 'django.core.mail.backends.console.EmailBackend':
     EMAIL_HOST = config('EMAIL_HOST', default='smtp.resend.com')
     EMAIL_PORT = config('EMAIL_PORT', default=465, cast=int)
