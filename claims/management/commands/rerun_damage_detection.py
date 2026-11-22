@@ -44,6 +44,14 @@ class Command(BaseCommand):
             '--force', action='store_true', default=False,
             help='Re-process even images that already have detections'
         )
+        parser.add_argument(
+            '--batch', type=int, default=0,
+            help='Process only N images (useful to avoid memory limit crashes)'
+        )
+        parser.add_argument(
+            '--offset', type=int, default=0,
+            help='Skip the first N images (use with --batch to process in chunks)'
+        )
 
     def handle(self, *args, **options):
         from claims.models import ClaimImage
@@ -51,12 +59,19 @@ class Command(BaseCommand):
 
         claim_id = options['claim_id']
         force = options['force']
+        batch = options['batch']
+        offset = options['offset']
 
-        qs = ClaimImage.objects.filter(image__isnull=False).select_related('claim')
+        qs = ClaimImage.objects.filter(image__isnull=False).select_related('claim').order_by('pk')
         if claim_id:
             qs = qs.filter(claim_id=claim_id)
         if not force:
             qs = qs.filter(detected_damages=[])
+
+        if offset:
+            qs = qs[offset:]
+        if batch:
+            qs = qs[:batch]
 
         total = qs.count()
         if total == 0:
