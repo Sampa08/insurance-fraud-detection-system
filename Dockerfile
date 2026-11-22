@@ -31,4 +31,4 @@ RUN python manage.py collectstatic --noinput || true
 # ── Start ─────────────────────────────────────────────────────────────────────
 EXPOSE 8080
 CMD python manage.py migrate --noinput && \
-    gunicorn --workers 2 --threads 2 --bind 0.0.0.0:$PORT --timeout 120 fraud_detection_system.wsgi
+    gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT --timeout 120 fraud_detection_system.wsgi
