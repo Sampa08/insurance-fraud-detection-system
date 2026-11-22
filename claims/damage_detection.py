@@ -365,7 +365,7 @@ def detect_damages(image_path: str, confidence_threshold: float = 0.15) -> List[
 
     if model is None:
         _debug_event("D", "Damage detection skipped — no model available", {"image_path": image_path})
-        return []
+        return [], None
 
     try:
         import onnxruntime as ort
@@ -396,7 +396,7 @@ def detect_damages(image_path: str, confidence_threshold: float = 0.15) -> List[
             # FIX 5: Do NOT silently scan the full image.
             # Return empty so the caller knows the image had no detectable vehicle.
             _debug_event("D", "No vehicle detected — returning empty results", {"image_path": image_path})
-            return []
+            return [], None
 
         # ── Stage 2: Damage inference ──────────────────────────────────────
         if is_onnx:
