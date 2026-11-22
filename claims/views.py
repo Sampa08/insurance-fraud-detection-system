@@ -19,8 +19,32 @@ import urllib.parse
 import json
 import math
 import time
+import tempfile
+import os as _os
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
+
+
+def _image_field_to_local_path(image_field):
+    """
+    Return a local filesystem path for an image field.
+    For S3/R2 storage, downloads the file to a temp file and returns its path.
+    Returns (path, is_temp) — caller must delete the temp file if is_temp=True.
+    """
+    try:
+        path = image_field.path
+        return path, False
+    except (NotImplementedError, AttributeError, ValueError):
+        # S3/R2 — download to temp file
+        suffix = _os.path.splitext(image_field.name)[1] or '.jpg'
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+        try:
+            image_field.open('rb')
+            tmp.write(image_field.read())
+            image_field.close()
+        finally:
+            tmp.close()
+        return tmp.name, True
 
 
 _OCR_CACHE_KEY_SKELETON = {
@@ -1312,7 +1336,6 @@ def claim_detail(request, pk):
     # gets populated.  Uses the same thread-as-daemon pattern as signals.py.
     def _backfill_missing_crops_for_claim(claim_pk):
         try:
-            import os as _os
             from django.core.files.base import ContentFile
             from claims.damage_detection import (
                 detect_damages,
@@ -1341,11 +1364,21 @@ def claim_detail(request, pk):
                 vehicle_bbox = None
                 try:
                     if not detections:
-                        detections, vehicle_bbox = detect_damages(img.image.path)
+                        img_path, is_tmp = _image_field_to_local_path(img.image)
+                        try:
+                            detections, vehicle_bbox = detect_damages(img_path)
+                        finally:
+                            if is_tmp:
+                                _os.unlink(img_path)
                 except Exception:
                     pass
                 try:
-                    crop_result = generate_cropped_and_annotated(img.image.path, detections, vehicle_bbox=vehicle_bbox)
+                    img_path2, is_tmp2 = _image_field_to_local_path(img.image)
+                    try:
+                        crop_result = generate_cropped_and_annotated(img_path2, detections, vehicle_bbox=vehicle_bbox)
+                    finally:
+                        if is_tmp2:
+                            _os.unlink(img_path2)
                 except Exception:
                     continue
                 orig_name = _os.path.basename(img.image.name)

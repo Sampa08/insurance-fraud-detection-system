@@ -68,7 +68,24 @@ def _extract_gps_coords(exif):
     return latitude, longitude
 
 
-def extract_image_metadata(image_path):
+def _open_image_file(image_field):
+    """
+    Return a file-like object for an image field regardless of storage backend.
+    Works with both local filesystem and S3/R2 storage.
+    """
+    try:
+        # Local filesystem — fast path
+        return open(image_field.path, 'rb')
+    except (NotImplementedError, AttributeError, ValueError):
+        # S3/R2 storage — download to a temp buffer
+        import io
+        image_field.open('rb')
+        data = image_field.read()
+        image_field.close()
+        return io.BytesIO(data)
+
+
+def extract_image_metadata(image_path_or_field):
     metadata = {
         'exif_date_taken': None,
         'exif_date_digitized': None,
@@ -79,9 +96,15 @@ def extract_image_metadata(image_path):
     }
 
     try:
-        with Image.open(image_path) as image:
+        # Accept either a path string or a Django FieldFile
+        if hasattr(image_path_or_field, 'open'):
+            fobj = _open_image_file(image_path_or_field)
+        else:
+            fobj = open(image_path_or_field, 'rb')
+
+        with Image.open(fobj) as image:
             exif = image.getexif()
-    except (OSError, FileNotFoundError, Image.UnidentifiedImageError):
+    except (OSError, FileNotFoundError, Image.UnidentifiedImageError, Exception):
         return metadata
 
     if not exif:
@@ -138,7 +161,8 @@ def apply_metadata_to_claim_image(claim_image):
     if not claim_image.image:
         return claim_image
 
-    metadata = extract_image_metadata(claim_image.image.path)
+    # Pass the field object — works with both local and S3/R2 storage
+    metadata = extract_image_metadata(claim_image.image)
     ClaimImage.objects.filter(pk=claim_image.pk).update(**metadata)
     for field, value in metadata.items():
         setattr(claim_image, field, value)
