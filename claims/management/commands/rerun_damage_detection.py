@@ -146,6 +146,9 @@ class Command(BaseCommand):
             finally:
                 if tmp_path and os.path.exists(tmp_path):
                     os.unlink(tmp_path)
+                # Explicitly free memory after each image
+                import gc
+                gc.collect()
 
         self.stdout.write('')
         self.stdout.write(self.style.SUCCESS(
