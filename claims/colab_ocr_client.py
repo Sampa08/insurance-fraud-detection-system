@@ -1283,6 +1283,7 @@ def _call_ocrspace(image_bytes: bytes) -> dict | None:
         from .ocr_utils import (
             _fix_common_ocr_errors,
             _sadc_layout_date,
+            _sadc_issue_date,
             find_fuzzy_keywords_and_spans,
             locate_date_matches,
             dates_near_keywords,
@@ -1304,26 +1305,37 @@ def _call_ocrspace(image_bytes: bytes) -> dict | None:
 
         # Step 1: SADC 4b label (Zambian licence layout)
         sadc = _sadc_layout_date(fixed)
+        sadc_issue = _sadc_issue_date(fixed)
         if sadc:
-            return _build_result(sadc, 'ocrspace', kw, all_dates, today)
+            result = _build_result(sadc, 'ocrspace', kw, all_dates, today)
+            result['issue_date'] = sadc_issue
+            return result
 
         # Step 2: keyword proximity
         if kw:
             nearby = dates_near_keywords(fixed, spans, dm)
             plausible_nearby = [d for d in nearby if _plausible(d, today)]
             if plausible_nearby:
-                return _build_result(max(plausible_nearby), 'ocrspace', kw, all_dates, today)
+                result = _build_result(max(plausible_nearby), 'ocrspace', kw, all_dates, today)
+                result['issue_date'] = sadc_issue
+                return result
             future = [d for d in all_dates if d > today and _plausible(d, today)]
             if future:
-                return _build_result(max(future), 'ocrspace', kw, all_dates, today)
+                result = _build_result(max(future), 'ocrspace', kw, all_dates, today)
+                result['issue_date'] = sadc_issue
+                return result
             plausible_all = [d for d in all_dates if _plausible(d, today)]
             if plausible_all:
-                return _build_result(max(plausible_all), 'ocrspace', kw, all_dates, today)
+                result = _build_result(max(plausible_all), 'ocrspace', kw, all_dates, today)
+                result['issue_date'] = sadc_issue
+                return result
 
         # Step 3: any future, plausible date as last resort
         future = [d for d in all_dates if d > today and _plausible(d, today)]
         if future:
-            return _build_result(max(future), 'ocrspace', kw, all_dates, today)
+            result = _build_result(max(future), 'ocrspace', kw, all_dates, today)
+            result['issue_date'] = sadc_issue
+            return result
 
         logger.info('[ocr_client][ocrspace] no expiry date found in OCR text')
         return None

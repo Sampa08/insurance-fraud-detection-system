@@ -949,6 +949,32 @@ def claim_loading(request, pk):
                 'expiry_date': tp_expired['expiry_date'],
             })
 
+        # Driving experience rule — licence must be held for 2+ years
+        import datetime as _dt2
+        _two_years_ago = _dt2.date.today() - _dt2.timedelta(days=730)
+
+        claimant_issue = next(
+            (r.get('issue_date') for r in ocr_results
+             if not r['is_third_party'] and r.get('issue_date')), None
+        )
+        if claimant_issue:
+            if isinstance(claimant_issue, str):
+                try:
+                    claimant_issue = _dt2.date.fromisoformat(claimant_issue)
+                except ValueError:
+                    claimant_issue = None
+        if claimant_issue and claimant_issue > _two_years_ago:
+            years_held = (_dt2.date.today() - claimant_issue).days / 365.25
+            reasons.append({
+                'code': 'insufficient_driving_experience',
+                'label': "Insufficient Driving Experience",
+                'detail': (
+                    f"Claimant's licence was issued on {claimant_issue} "
+                    f"({years_held:.1f} years ago). "
+                    f"A minimum of 2 years driving experience is required."
+                ),
+            })
+
         # Damage detection rule — accident images only
         images = claim.images.filter(image_type='accident')
         if not images:
@@ -965,6 +991,7 @@ def claim_loading(request, pk):
             'late_submission': 'bi-calendar-x',
             'claimant_licence_expired': 'bi-person-x-fill',
             'tp_licence_expired': 'bi-people-fill',
+            'insufficient_driving_experience': 'bi-car-front',
             'no_images_uploaded': 'bi-images',
             'no_damage_detected': 'bi-clipboard-x',
         }
@@ -1007,6 +1034,12 @@ def claim_loading(request, pk):
                 factors.append({'type': 'pro', 'icon': 'bi-person-check-fill',
                                  'label': "Claimant's Licence Valid",
                                  'text': f"{claimant_valid['label']} — not expired{expiry_text}."})
+            # Sufficient driving experience
+            if claimant_issue and claimant_issue <= _two_years_ago:
+                years_held = (_dt2.date.today() - claimant_issue).days / 365.25
+                factors.append({'type': 'pro', 'icon': 'bi-car-front',
+                                 'label': 'Sufficient Driving Experience',
+                                 'text': f"Licence issued {claimant_issue} — {years_held:.1f} years driving experience (minimum 2 years met)."})
             # Third party licence valid
             tp_valid = next(
                 (r for r in ocr_results if r['is_third_party'] and r['status'] == 'passed'), None)

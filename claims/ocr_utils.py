@@ -50,6 +50,12 @@ SADC_EXPIRY_LABELS = re.compile(
     re.IGNORECASE
 )
 
+# SADC/RTSA licence field codes that precede the issue date (field 4a)
+SADC_ISSUE_LABELS = re.compile(
+    r'4[Aa]\.?\s*(?:DATE\s+OF\s+ISSUE\s*)?',
+    re.IGNORECASE
+)
+
 DATE_PATTERNS = [
     # YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
     re.compile(r'\b(\d{4})\s*[-/.1Il]?\s*(\d{2})\s*[-/.1Il]?\s*(\d{2})\b'),
@@ -414,6 +420,22 @@ def _sadc_layout_date(text: str) -> datetime.date | None:
     return None
 
 
+def _sadc_issue_date(text: str) -> datetime.date | None:
+    """
+    SADC/RTSA licences print the issue date immediately after
+    the '4a' field label. Extract the first valid past date that follows.
+    """
+    today = datetime.date.today()
+    for m in SADC_ISSUE_LABELS.finditer(text):
+        snippet = text[m.end(): m.end() + 120]
+        dates = locate_date_matches(snippet)
+        # Issue date must be in the past
+        past_dates = [d['date'] for d in dates if d['date'] < today]
+        if past_dates:
+            return min(past_dates)  # earliest past date = issue date
+    return None
+
+
 # Keep get_reader() so existing call sites don't crash.
 def get_reader():
     return None
@@ -523,7 +545,7 @@ def _looks_conclusive(text: str) -> bool:
     return False
 
 
-def _build_result(expiry_date, expiry_source, keywords_found, all_dates, today):
+def _build_result(expiry_date, expiry_source, keywords_found, all_dates, today, issue_date=None):
     """Build the standard result dict from a confirmed expiry date."""
     # Map internal expiry_source to the specific ocr_source tag the
     # template badge system uses.  Anything running before Step 4
@@ -541,6 +563,7 @@ def _build_result(expiry_date, expiry_source, keywords_found, all_dates, today):
             'message': f"OCR Verification Failed: Driver's Licence expired on {expiry_date.strftime('%Y-%m-%d')}.",
             'keywords_found': list(dict.fromkeys(keywords_found)),
             'expiry_date': expiry_date,
+            'issue_date': issue_date,
             'found_dates': [d.strftime('%Y-%m-%d') for d in all_dates],
             'ocr_source': specific_source,
         }
@@ -557,6 +580,7 @@ def _build_result(expiry_date, expiry_source, keywords_found, all_dates, today):
         'message': source_msgs.get(expiry_source, source_msgs['keyword']),
         'keywords_found': list(dict.fromkeys(keywords_found)),
         'expiry_date': expiry_date,
+        'issue_date': issue_date,
         'found_dates': [d.strftime('%Y-%m-%d') for d in all_dates],
         'ocr_source': specific_source,
     }
@@ -623,6 +647,7 @@ def validate_license_expiry(image_file):
 
         # ── Step 2: SADC layout pattern (4b label) ────────────────────────
         sadc_date = _sadc_layout_date(full_text)
+        sadc_issue = _sadc_issue_date(full_text)
         if sadc_date:
             expiry_date   = sadc_date
             expiry_source = 'sadc'
@@ -643,7 +668,7 @@ def validate_license_expiry(image_file):
                     expiry_source = 'fallback'
 
         if expiry_date:
-            return _build_result(expiry_date, expiry_source, keywords_found, all_dates, today)
+            return _build_result(expiry_date, expiry_source, keywords_found, all_dates, today, issue_date=sadc_issue)
 
         # ── Step 4: EasyOCR fallback ──────────────────────────────────────
         # Runs whenever Tesseract failed to find an expiry date — either
