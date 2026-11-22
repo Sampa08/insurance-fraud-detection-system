@@ -45,33 +45,29 @@ class Command(BaseCommand):
             help='Re-process even images that already have detections'
         )
         parser.add_argument(
-            '--batch', type=int, default=0,
-            help='Process only N images (useful to avoid memory limit crashes)'
+            '--batch', type=int, default=10,
+            help='Process N images per memory-safe chunk (default: 10)'
         )
         parser.add_argument(
             '--offset', type=int, default=0,
-            help='Skip the first N images (use with --batch to process in chunks)'
+            help='Skip the first N images'
         )
 
     def handle(self, *args, **options):
         from claims.models import ClaimImage
         from claims.damage_detection import detect_damages, generate_annotated_image, generate_cropped_and_annotated
+        import gc
 
         claim_id = options['claim_id']
         force = options['force']
-        batch = options['batch']
-        offset = options['offset']
+        batch_size = options['batch']
+        start_offset = options['offset']
 
         qs = ClaimImage.objects.filter(image__isnull=False).select_related('claim').order_by('pk')
         if claim_id:
             qs = qs.filter(claim_id=claim_id)
         if not force:
             qs = qs.filter(detected_damages=[])
-
-        if offset:
-            qs = qs[offset:]
-        if batch:
-            qs = qs[:batch]
 
         total = qs.count()
         if total == 0:
@@ -80,75 +76,81 @@ class Command(BaseCommand):
             ))
             return
 
-        self.stdout.write(f'Processing {total} image(s)...\n')
+        self.stdout.write(f'Processing {total} image(s) in chunks of {batch_size}...\n')
 
         done = 0
         errors = 0
+        offset = start_offset
 
-        for img in qs.iterator():
-            tmp_path = None
-            try:
-                image_path, is_tmp = _to_local_path(img.image)
-                if is_tmp:
-                    tmp_path = image_path
+        while offset < total:
+            chunk = list(qs[offset: offset + batch_size])
+            if not chunk:
+                break
 
-                self.stdout.write(
-                    f'  [{done+1}/{total}] Claim {img.claim.claim_number} | image pk={img.pk}... ',
-                    ending=''
-                )
-                self.stdout.flush()
+            for img in chunk:
+                tmp_path = None
+                try:
+                    image_path, is_tmp = _to_local_path(img.image)
+                    if is_tmp:
+                        tmp_path = image_path
 
-                detections, vehicle_bbox = detect_damages(image_path)
-                ClaimImage.objects.filter(pk=img.pk).update(detected_damages=detections)
+                    self.stdout.write(
+                        f'  [{done+1}/{total}] Claim {img.claim.claim_number} | pk={img.pk}... ',
+                        ending=''
+                    )
+                    self.stdout.flush()
 
-                if detections:
-                    # Regenerate annotated image
-                    annotated_bytes = generate_annotated_image(image_path, detections)
-                    if annotated_bytes:
-                        orig_name = os.path.basename(img.image.name)
-                        stem, _ = os.path.splitext(orig_name)
-                        live = ClaimImage.objects.get(pk=img.pk)
-                        live.annotated_image.save(
-                            f'{stem}_annotated.jpg',
-                            ContentFile(annotated_bytes),
-                            save=True,
-                        )
+                    detections, vehicle_bbox = detect_damages(image_path)
+                    ClaimImage.objects.filter(pk=img.pk).update(detected_damages=detections)
 
-                    # Regenerate cropped + annotated images
-                    crop_result = generate_cropped_and_annotated(image_path, detections, vehicle_bbox=vehicle_bbox)
-                    if crop_result:
-                        live = ClaimImage.objects.get(pk=img.pk)
-                        orig_name = os.path.basename(img.image.name)
-                        stem, _ = os.path.splitext(orig_name)
-                        if crop_result.get('cropped'):
-                            live.cropped_image.save(
-                                f'{stem}_cropped.jpg',
-                                ContentFile(crop_result['cropped']),
-                                save=True,
-                            )
-                        if crop_result.get('cropped_annotated'):
-                            live.cropped_annotated_image.save(
-                                f'{stem}_cropped_annotated.jpg',
-                                ContentFile(crop_result['cropped_annotated']),
+                    if detections:
+                        annotated_bytes = generate_annotated_image(image_path, detections)
+                        if annotated_bytes:
+                            orig_name = os.path.basename(img.image.name)
+                            stem, _ = os.path.splitext(orig_name)
+                            live = ClaimImage.objects.get(pk=img.pk)
+                            live.annotated_image.save(
+                                f'{stem}_annotated.jpg',
+                                ContentFile(annotated_bytes),
                                 save=True,
                             )
 
-                    self.stdout.write(self.style.SUCCESS(f'{len(detections)} detection(s)'))
-                else:
-                    ClaimImage.objects.filter(pk=img.pk).update(annotated_image='')
-                    self.stdout.write(self.style.WARNING('0 detections'))
+                        crop_result = generate_cropped_and_annotated(image_path, detections, vehicle_bbox=vehicle_bbox)
+                        if crop_result:
+                            live = ClaimImage.objects.get(pk=img.pk)
+                            orig_name = os.path.basename(img.image.name)
+                            stem, _ = os.path.splitext(orig_name)
+                            if crop_result.get('cropped'):
+                                live.cropped_image.save(
+                                    f'{stem}_cropped.jpg',
+                                    ContentFile(crop_result['cropped']),
+                                    save=True,
+                                )
+                            if crop_result.get('cropped_annotated'):
+                                live.cropped_annotated_image.save(
+                                    f'{stem}_cropped_annotated.jpg',
+                                    ContentFile(crop_result['cropped_annotated']),
+                                    save=True,
+                                )
 
-                done += 1
+                        self.stdout.write(self.style.SUCCESS(f'{len(detections)} detection(s)'))
+                    else:
+                        ClaimImage.objects.filter(pk=img.pk).update(annotated_image='')
+                        self.stdout.write(self.style.WARNING('0 detections'))
 
-            except Exception as e:
-                errors += 1
-                self.stdout.write(self.style.ERROR(f'ERROR: {e}'))
-            finally:
-                if tmp_path and os.path.exists(tmp_path):
-                    os.unlink(tmp_path)
-                # Explicitly free memory after each image
-                import gc
-                gc.collect()
+                    done += 1
+
+                except Exception as e:
+                    errors += 1
+                    self.stdout.write(self.style.ERROR(f'ERROR: {e}'))
+                finally:
+                    if tmp_path and os.path.exists(tmp_path):
+                        os.unlink(tmp_path)
+                    gc.collect()
+
+            offset += batch_size
+            self.stdout.write(f'  [chunk done — offset now {offset}/{total}]')
+            gc.collect()
 
         self.stdout.write('')
         self.stdout.write(self.style.SUCCESS(
