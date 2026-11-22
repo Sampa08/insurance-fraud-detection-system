@@ -393,10 +393,10 @@ def detect_damages(image_path: str, confidence_threshold: float = 0.15) -> List[
             detect_path = tmp.name
             _debug_event("D", "Running damage detection on vehicle crop", {"bbox": vehicle_bbox})
         else:
-            # FIX 5: Do NOT silently scan the full image.
-            # Return empty so the caller knows the image had no detectable vehicle.
-            _debug_event("D", "No vehicle detected — returning empty results", {"image_path": image_path})
-            return [], None
+            # No vehicle detected — fall back to full image so damage detection
+            # still runs. Useful for rear/side shots where YOLO misses the vehicle.
+            detect_path = image_path
+            _debug_event("D", "No vehicle crop — running damage detection on full image", {"image_path": image_path})
 
         # ── Stage 2: Damage inference ──────────────────────────────────────
         if is_onnx:
