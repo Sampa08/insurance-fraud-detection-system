@@ -1402,8 +1402,14 @@ document.addEventListener('DOMContentLoaded', function() {
       fileList.appendChild(badge);
     }
     renderGrid('imagePreviewGrid', 'images', files.map(function(f) { return { file: f, label: f.name }; }), function(entry, idx) {
-      removeFileAtIndex(accidentImagesInput, idx);
-      accidentImagesInput.dispatchEvent(new Event('change'));
+      // Remove directly instead of firing a change event, so the merge handler
+      // further below can never mistake a removal for a fresh selection.
+      if (typeof window.__accidentRemoveIdx === 'function') {
+        window.__accidentRemoveIdx(idx);
+      } else {
+        removeFileAtIndex(accidentImagesInput, idx);
+      }
+      updateAccidentPreviews();
     });
   }
   if (accidentImagesInput) accidentImagesInput.addEventListener('change', updateAccidentPreviews);
@@ -1789,6 +1795,14 @@ document.addEventListener('DOMContentLoaded', function() {
       });
       commit(merged);
     }
+
+    // Direct removal, invoked by the × button (through updateAccidentPreviews).
+    // Kept off the change-event path so a removal can never be merged back in.
+    window.__accidentRemoveIdx = function (idx) {
+      var files = Array.prototype.slice.call(accumulated.files);
+      files.splice(idx, 1);
+      commit(files);
+    };
 
     // Clicking the drop zone opens the file picker
     if (dropZone) {
