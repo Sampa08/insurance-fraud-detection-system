@@ -1746,6 +1746,12 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // ── 1. Accident Images ──────────────────────────────────────────────────
+  // The picker can return several files at once; the "+ Add More Photos"
+  // button and drag-and-drop let the user add further photos on top of the
+  // ones already chosen (up to MAX). Removing a photo via its × button must
+  // only ever shrink the selection, so the change handler tells the two cases
+  // apart: a fresh picker selection contains files we haven't seen yet (merge),
+  // whereas a removal is a subset of the files we already hold (replace).
   (function () {
     var input    = document.getElementById('accidentImagesInput');
     var dropZone = document.getElementById('accidentDropZone');
@@ -1754,6 +1760,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
     var MAX = 5;
     var accumulated = new DataTransfer();
+
+    function currentFiles() {
+      return Array.prototype.slice.call(input.files || []);
+    }
+
+    // true when every file is one we already hold (or the list is empty),
+    // i.e. the change came from removing a photo rather than picking new ones.
+    function allKnown(files) {
+      return files.every(function (f) {
+        return Array.prototype.some.call(accumulated.files, function (g) { return g === f; });
+      });
+    }
+
+    function commit(files) {
+      var dt = new DataTransfer();
+      files.forEach(function (f) { if (dt.files.length < MAX) dt.items.add(f); });
+      accumulated = dt;
+      // Write the selection back into the input so the form submits correctly.
+      try { input.files = dt.files; } catch (e) { /* Safari fallback */ }
+      updateBtnState(btn, dt.files.length);
+    }
+
+    function addFiles(newFiles) {
+      var merged = Array.prototype.slice.call(accumulated.files);
+      Array.prototype.forEach.call(newFiles, function (f) {
+        if (merged.length < MAX) merged.push(f);
+      });
+      commit(merged);
+    }
 
     // Clicking the drop zone opens the file picker
     if (dropZone) {
@@ -1772,26 +1807,10 @@ document.addEventListener('DOMContentLoaded', function() {
       dropZone.addEventListener('drop', function (e) {
         e.preventDefault();
         dropZone.classList.remove('dragover');
-        var files = e.dataTransfer ? e.dataTransfer.files : [];
-        mergeFiles(files);
+        addFiles(e.dataTransfer ? e.dataTransfer.files : []);
+        // Nudge the preview grid (attached elsewhere) to refresh.
+        input.dispatchEvent(new Event('change'));
       });
-    }
-
-    // Every time the native picker fires, ALWAYS merge (never replace)
-    input.addEventListener('change', function () {
-      mergeFiles(input.files);
-    });
-
-    function mergeFiles(newFiles) {
-      Array.prototype.forEach.call(newFiles, function (f) {
-        if (accumulated.files.length < MAX) {
-          accumulated.items.add(f);
-        }
-      });
-      // Write merged set back into the input so the form submits correctly
-      try { input.files = accumulated.files; } catch (e) { /* Safari fallback */ }
-      updateAccidentPreviews();
-      updateBtnState(btn, accumulated.files.length);
     }
 
     // "+ Add More Photos" button
@@ -1799,12 +1818,14 @@ document.addEventListener('DOMContentLoaded', function() {
     input.closest('div').appendChild(btn);
     btn.addEventListener('click', function () { input.click(); });
 
-    // Keep accumulated in sync when user removes a file via the × button
+    // Reconcile the selection whenever the input changes.
     input.addEventListener('change', function () {
-      var dt = new DataTransfer();
-      Array.prototype.forEach.call(input.files, function (f) { dt.items.add(f); });
-      accumulated = dt;
-      updateBtnState(btn, accumulated.files.length);
+      var incoming = currentFiles();
+      if (allKnown(incoming)) {
+        commit(incoming);   // removal (or no-op) → trust the reduced selection
+      } else {
+        addFiles(incoming); // fresh picker selection → add on top of existing photos
+      }
     });
 
     updateBtnState(btn, 0);
