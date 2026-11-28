@@ -805,7 +805,17 @@ a.btn {
           <div>
             <label class="form-label">Accident Images <span class="text-danger">*</span></label>
             <div class="form-text mb-2">Upload accident photos for evidence (JPEG, PNG, GIF — max 20MB each, up to 5 images)</div>
-            <input type="file" name="images" id="accidentImagesInput" class="form-control" accept="image/*" multiple>
+
+            <!-- Styled drop zone — clicking it opens the file picker -->
+            <div class="file-upload-area" id="accidentDropZone" role="button" tabindex="0"
+                 aria-label="Upload accident images — click or drag and drop">
+              <div class="upload-icon mb-2"><i class="bi bi-images"></i></div>
+              <div class="fw-semibold mb-1" style="font-size:.95rem;">Click to browse or drag &amp; drop photos here</div>
+              <div class="text-muted" style="font-size:.8rem;">JPEG, PNG, GIF — max 20 MB each &bull; up to 5 images</div>
+            </div>
+            <!-- Hidden actual input -->
+            <input type="file" name="images" id="accidentImagesInput" class="form-control visually-hidden" accept="image/*" multiple style="display:none!important;">
+
             <div id="fileList" class="mt-3"></div>
             <div id="imagePreviewGrid" class="accident-image-preview-grid mt-3"></div>
             {% if form.images.errors %}<div class="invalid-feedback d-block">{{ form.images.errors.0 }}</div>{% endif %}
@@ -1738,58 +1748,67 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // ── 1. Accident Images ──────────────────────────────────────────────────
   (function () {
-    var input = document.getElementById('accidentImagesInput');
-    var grid  = document.getElementById('imagePreviewGrid');
+    var input    = document.getElementById('accidentImagesInput');
+    var dropZone = document.getElementById('accidentDropZone');
+    var grid     = document.getElementById('imagePreviewGrid');
     if (!input || !grid) return;
 
+    var MAX = 5;
+    var accumulated = new DataTransfer();
+
+    // Clicking the drop zone opens the file picker
+    if (dropZone) {
+      dropZone.addEventListener('click', function () { input.click(); });
+      dropZone.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+      });
+      // Drag-and-drop onto the drop zone
+      dropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+      dropZone.addEventListener('dragleave', function () {
+        dropZone.classList.remove('dragover');
+      });
+      dropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        var files = e.dataTransfer ? e.dataTransfer.files : [];
+        mergeFiles(files);
+      });
+    }
+
+    // Every time the native picker fires, ALWAYS merge (never replace)
+    input.addEventListener('change', function () {
+      mergeFiles(input.files);
+    });
+
+    function mergeFiles(newFiles) {
+      Array.prototype.forEach.call(newFiles, function (f) {
+        if (accumulated.files.length < MAX) {
+          accumulated.items.add(f);
+        }
+      });
+      // Write merged set back into the input so the form submits correctly
+      try { input.files = accumulated.files; } catch (e) { /* Safari fallback */ }
+      updateAccidentPreviews();
+      updateBtnState(btn, accumulated.files.length);
+    }
+
+    // "+ Add More Photos" button
     var btn = makeAddMoreBtn('Add More Photos');
     input.closest('div').appendChild(btn);
-
-    // Track accumulated files across multiple picks using DataTransfer.
-    // Each time the user picks new files via the + button, we merge them
-    // with whatever was already selected (up to MAX=5) rather than replacing.
-    var accumulated = new DataTransfer();
-    var _fromBtn = false;
-
-    btn.addEventListener('click', function () {
-      _fromBtn = true;
-      input.click();
-    });
-
-    input.addEventListener('change', function () {
-      if (_fromBtn) {
-        // Merge new picks into accumulated set
-        Array.prototype.forEach.call(input.files, function (f) {
-          if (accumulated.files.length < 5) {
-            accumulated.items.add(f);
-          }
-        });
-        input.files = accumulated.files;
-        _fromBtn = false;
-      } else {
-        // Fresh pick from the native input (not + button) — reset accumulated
-        accumulated = new DataTransfer();
-        Array.prototype.forEach.call(input.files, function (f) {
-          accumulated.items.add(f);
-        });
-      }
-      updateBtnState(btn, input.files ? input.files.length : 0);
-    });
+    btn.addEventListener('click', function () { input.click(); });
 
     // Keep accumulated in sync when user removes a file via the × button
-    var _origRemove = window.removeFileAtIndex;
     input.addEventListener('change', function () {
-      // Rebuild accumulated from whatever is currently in input.files
-      // (handles the case where removeFileAtIndex cleared a slot)
       var dt = new DataTransfer();
       Array.prototype.forEach.call(input.files, function (f) { dt.items.add(f); });
       accumulated = dt;
+      updateBtnState(btn, accumulated.files.length);
     });
 
-    function refresh() {
-      updateBtnState(btn, input.files ? input.files.length : 0);
-    }
-    refresh();
+    updateBtnState(btn, 0);
   })();
 
   // ── 2. Garage Quotations ────────────────────────────────────────────────
