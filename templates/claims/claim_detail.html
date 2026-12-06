@@ -1868,16 +1868,20 @@
           </div>
           {% endif %}
 
-          <!-- Approve button — only shown when responded and not yet approved -->
+          <!-- Accept button — only shown when responded and not yet approved -->
           {% if qr.status == 'responded' %}
           <div class="mt-2 pt-2 border-top">
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:.45rem .7rem;font-size:.72rem;color:#1e40af;margin-bottom:.5rem;">
+              <i class="bi bi-info-circle me-1"></i>
+              Accepting this quotation will notify the garage and send them a secure link to submit their invoice.
+            </div>
             <form method="post" action="{% url 'approve_quotation' qr.pk %}"
-                  onsubmit="return confirm('Approve this quotation from {{ qr.display_garage_name|escapejs }}?\n\nThis will send them an email to proceed with repairs.');">
+                  onsubmit="return confirm('Accept quotation from {{ qr.display_garage_name|escapejs }}?\n\nThis will:\n• Mark this garage as the accepted repairer\n• Email them a secure invoice submission link\n• Notify all parties');">
               {% csrf_token %}
               <button type="submit"
-                style="width:100%;font-size:.78rem;font-weight:700;padding:.45rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;transition:opacity .15s;"
+                style="width:100%;font-size:.82rem;font-weight:700;padding:.55rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;transition:opacity .15s;"
                 onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
-                <i class="bi bi-check-circle-fill"></i> Approve &amp; Notify Garage
+                <i class="bi bi-check-circle-fill"></i> Accept &amp; Send Invoice Link
               </button>
             </form>
           </div>
@@ -1900,21 +1904,24 @@
                 <i class="bi bi-send me-1"></i>Resend Approval Email
               </button>
             </form>
-            <!-- Request Invoice button — only if no invoice yet -->
-            {% if not qr.invoice %}
-            <form method="post" action="{% url 'request_invoice' qr.pk %}" style="margin-top:.4rem;"
-                  onsubmit="return confirm('Send an invoice request to {{ qr.display_garage_name|escapejs }}?');">
-              {% csrf_token %}
-              <button type="submit"
-                style="width:100%;font-size:.72rem;font-weight:700;padding:.35rem .6rem;border-radius:7px;border:none;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.35rem;"
-                onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
-                <i class="bi bi-receipt me-1"></i>Request Invoice
-              </button>
-            </form>
-            {% else %}
-            <div style="font-size:.72rem;color:#7c3aed;margin-top:.35rem;display:flex;align-items:center;gap:.35rem;">
+            <!-- Invoice link status — auto-sent when accepted -->
+            {% if qr.invoice %}
+            <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:.5rem .75rem;font-size:.72rem;color:#5b21b6;margin-top:.4rem;display:flex;align-items:center;gap:.4rem;">
               <i class="bi bi-receipt-cutoff"></i>
-              Invoice {{ qr.invoice.get_status_display }} — see Invoices section below
+              <span>Invoice link sent — <strong>{{ qr.invoice.get_status_display }}</strong></span>
+              <span class="ms-auto text-muted">See Invoices section below</span>
+            </div>
+            {% else %}
+            <div style="background:#fef9c3;border:1px solid #fde68a;border-radius:8px;padding:.5rem .75rem;font-size:.72rem;color:#92400e;margin-top:.4rem;display:flex;align-items:center;gap:.4rem;">
+              <i class="bi bi-clock-history"></i>
+              <span>Invoice link not yet sent</span>
+              <form method="post" action="{% url 'request_invoice' qr.pk %}" class="ms-auto"
+                    onsubmit="return confirm('Send invoice link to {{ qr.display_garage_name|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit" style="font-size:.7rem;font-weight:700;padding:.25rem .6rem;border-radius:6px;border:none;background:#7c3aed;color:#fff;cursor:pointer;">
+                  Send Now
+                </button>
+              </form>
             </div>
             {% endif %}
           </div>
