@@ -1812,7 +1812,7 @@ def send_quotation_request(request, claim_pk):
     # Priority: cropped_annotated > annotated > cropped > original (max 6 total)
     vehicle_images = []   # clean crops
     damage_images  = []   # annotated/damage images
-    for img in claim.images.all()[:10]:
+    for img in claim.images.filter(image_type='accident')[:10]:
         base_url = request.build_absolute_uri('/')
         if img.cropped_annotated_image:
             damage_images.append(request.build_absolute_uri(img.cropped_annotated_image.url))
@@ -1981,7 +1981,7 @@ def quotation_respond(request, token):
     # Collect images to show the garage while they fill the form
     vehicle_images = []
     damage_images  = []
-    for img in qr.claim.images.all()[:6]:
+    for img in qr.claim.images.filter(image_type='accident')[:6]:
         if img.cropped_annotated_image:
             damage_images.append(img.cropped_annotated_image.url)
         elif img.annotated_image:
@@ -2671,7 +2671,7 @@ def invoice_submit(request, token):
     # Collect images for the garage
     vehicle_images = []
     damage_images  = []
-    for img in invoice.claim.images.all()[:6]:
+    for img in invoice.claim.images.filter(image_type='accident')[:6]:
         if img.cropped_annotated_image:
             damage_images.append(img.cropped_annotated_image.url)
         elif img.annotated_image:
