@@ -1317,25 +1317,6 @@
     </div>
     {% endif %}
 
-    <!-- ⑥ Identity Documents (NRC only — DL moved above) -->
-    <div class="section-card">
-      <div class="sc-header">
-        <div class="sc-icon" style="background:#e0f2fe;color:#0369a1;"><i class="bi bi-card-heading"></i></div>
-        Identity Documents
-      </div>
-      <div class="sc-body">
-        {% if claim.nrc_front or claim.nrc_back %}
-        <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;font-size:.68rem;">National Registration Card</p>
-        <div class="row g-3">
-          {% if claim.nrc_front %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.nrc_front.url }}" target="_blank"><img src="{{ claim.nrc_front.url }}" alt="NRC Front"></a><div class="doc-label">NRC Front <a href="{{ claim.nrc_front.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
-          {% if claim.nrc_back %}<div class="col-sm-6"><div class="doc-thumb"><a href="{{ claim.nrc_back.url }}" target="_blank"><img src="{{ claim.nrc_back.url }}" alt="NRC Back"></a><div class="doc-label">NRC Back <a href="{{ claim.nrc_back.url }}" target="_blank" class="text-primary"><i class="bi bi-box-arrow-up-right"></i></a></div></div></div>{% endif %}
-        </div>
-        {% else %}
-        <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>No identity documents uploaded.</p>
-        {% endif %}
-      </div>
-    </div>
-
     <!-- ⑦ Police Report -->
     <div class="section-card">
       <div class="sc-header">
