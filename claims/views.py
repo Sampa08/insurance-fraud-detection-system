@@ -1988,15 +1988,22 @@ def quotation_respond(request, token):
     # Collect images to show the garage while they fill the form
     vehicle_images = []
     damage_images  = []
+
+    def abs_url(field):
+        url = field.url
+        if url.startswith('http://') or url.startswith('https://'):
+            return url
+        return request.build_absolute_uri(url)
+
     for img in qr.claim.images.filter(image_type='accident')[:6]:
         if img.cropped_annotated_image:
-            damage_images.append(img.cropped_annotated_image.url)
+            damage_images.append(abs_url(img.cropped_annotated_image))
         elif img.annotated_image:
-            damage_images.append(img.annotated_image.url)
+            damage_images.append(abs_url(img.annotated_image))
         if img.cropped_image:
-            vehicle_images.append(img.cropped_image.url)
+            vehicle_images.append(abs_url(img.cropped_image))
         elif img.image:
-            vehicle_images.append(img.image.url)
+            vehicle_images.append(abs_url(img.image))
 
     suggested_works = [
         'Panel Beating & Dent Removal',
@@ -2529,22 +2536,18 @@ def request_invoice(request, qr_pk):
 
     qr = get_object_or_404(QuotationRequest, pk=qr_pk)
 
-    if qr.status != 'approved':
-        messages.error(request, 'Can only request an invoice from an approved quotation.')
-        return redirect('claim_detail', pk=qr.claim.pk)
-
-    # Prevent duplicate invoice requests
+    # Allow invoice requests for any quotation status (sent, responded, approved)
+    # If invoice already exists, reuse it (resend the link)
     if hasattr(qr, 'invoice'):
-        messages.warning(request, 'An invoice has already been requested for this quotation.')
-        return redirect('claim_detail', pk=qr.claim.pk)
-
-    invoice = GarageInvoice.objects.create(
-        quotation=qr,
-        claim=qr.claim,
-        requested_by=request.user,
-        garage_name=qr.display_garage_name,
-        garage_email=qr.garage_email,
-    )
+        invoice = qr.invoice
+    else:
+        invoice = GarageInvoice.objects.create(
+            quotation=qr,
+            claim=qr.claim,
+            requested_by=request.user,
+            garage_name=qr.display_garage_name,
+            garage_email=qr.garage_email,
+        )
 
     invoice_url = request.build_absolute_uri(f'/invoice/submit/{invoice.token}/')
 
@@ -2678,15 +2681,22 @@ def invoice_submit(request, token):
     # Collect images for the garage
     vehicle_images = []
     damage_images  = []
+
+    def abs_url(field):
+        url = field.url
+        if url.startswith('http://') or url.startswith('https://'):
+            return url
+        return request.build_absolute_uri(url)
+
     for img in invoice.claim.images.filter(image_type='accident')[:6]:
         if img.cropped_annotated_image:
-            damage_images.append(img.cropped_annotated_image.url)
+            damage_images.append(abs_url(img.cropped_annotated_image))
         elif img.annotated_image:
-            damage_images.append(img.annotated_image.url)
+            damage_images.append(abs_url(img.annotated_image))
         if img.cropped_image:
-            vehicle_images.append(img.cropped_image.url)
+            vehicle_images.append(abs_url(img.cropped_image))
         elif img.image:
-            vehicle_images.append(img.image.url)
+            vehicle_images.append(abs_url(img.image))
 
     # Parse quotation line items from notes to pre-fill invoice
     import re as _re

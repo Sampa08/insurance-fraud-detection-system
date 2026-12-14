@@ -1868,6 +1868,33 @@
           </div>
           {% endif %}
 
+          <!-- Send Invoice button — available on ALL quotations regardless of status -->
+          <div class="mt-2 {% if qr.status != 'responded' %}pt-2 border-top{% endif %}">
+            {% if qr.invoice %}
+            <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:.45rem .7rem;font-size:.72rem;color:#5b21b6;display:flex;align-items:center;gap:.4rem;">
+              <i class="bi bi-receipt-cutoff"></i>
+              <span>Invoice link already sent — <strong>{{ qr.invoice.get_status_display }}</strong></span>
+              <form method="post" action="{% url 'request_invoice' qr.pk %}" class="ms-auto"
+                    onsubmit="return confirm('Resend the invoice link to {{ qr.display_garage_name|escapejs }}?');">
+                {% csrf_token %}
+                <button type="submit" style="font-size:.7rem;font-weight:700;padding:.25rem .6rem;border-radius:6px;border:none;background:#7c3aed;color:#fff;cursor:pointer;">
+                  <i class="bi bi-arrow-repeat me-1"></i>Resend
+                </button>
+              </form>
+            </div>
+            {% else %}
+            <form method="post" action="{% url 'request_invoice' qr.pk %}"
+                  onsubmit="return confirm('Send invoice request to {{ qr.display_garage_name|escapejs }}?\n\nThis will email them a secure link to submit their invoice.');">
+              {% csrf_token %}
+              <button type="submit"
+                style="width:100%;font-size:.78rem;font-weight:700;padding:.45rem .75rem;border-radius:8px;border:none;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.4rem;transition:opacity .15s;"
+                onmouseover="this.style.opacity='.88'" onmouseout="this.style.opacity='1'">
+                <i class="bi bi-receipt me-1"></i> Send Invoice Request
+              </button>
+            </form>
+            {% endif %}
+          </div>
+
           <!-- Approved badge -->
           {% if qr.status == 'approved' %}
           <div class="mt-2 pt-2 border-top">
