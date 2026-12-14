@@ -2162,16 +2162,20 @@ def generate_quotation_link(request, claim_pk):
     )
 
     # Collect best available images to share in the WhatsApp message
+    def _abs(field):
+        u = field.url
+        return u if u.startswith('http') else request.build_absolute_uri(u)
+
     image_lines = []
-    for img in claim.images.all()[:3]:
+    for img in claim.images.filter(image_type='accident')[:3]:
         if img.cropped_annotated_image:
-            image_lines.append(request.build_absolute_uri(img.cropped_annotated_image.url))
+            image_lines.append(_abs(img.cropped_annotated_image))
         elif img.annotated_image:
-            image_lines.append(request.build_absolute_uri(img.annotated_image.url))
+            image_lines.append(_abs(img.annotated_image))
         elif img.cropped_image:
-            image_lines.append(request.build_absolute_uri(img.cropped_image.url))
+            image_lines.append(_abs(img.cropped_image))
         elif img.image:
-            image_lines.append(request.build_absolute_uri(img.image.url))
+            image_lines.append(_abs(img.image))
 
     # Build the WhatsApp message
     vehicle = f'{claim.car_make or ""} {claim.car_model or ""}'.strip() or 'Vehicle'
