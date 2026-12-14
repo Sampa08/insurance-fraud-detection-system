@@ -1812,16 +1812,23 @@ def send_quotation_request(request, claim_pk):
     # Priority: cropped_annotated > annotated > cropped > original (max 6 total)
     vehicle_images = []   # clean crops
     damage_images  = []   # annotated/damage images
+
+    def abs_url(field):
+        """Return an absolute URL for an image field — works for both R2 and local storage."""
+        url = field.url
+        if url.startswith('http://') or url.startswith('https://'):
+            return url   # already absolute (R2 / S3)
+        return request.build_absolute_uri(url)
+
     for img in claim.images.filter(image_type='accident')[:10]:
-        base_url = request.build_absolute_uri('/')
         if img.cropped_annotated_image:
-            damage_images.append(request.build_absolute_uri(img.cropped_annotated_image.url))
+            damage_images.append(abs_url(img.cropped_annotated_image))
         elif img.annotated_image:
-            damage_images.append(request.build_absolute_uri(img.annotated_image.url))
+            damage_images.append(abs_url(img.annotated_image))
         if img.cropped_image:
-            vehicle_images.append(request.build_absolute_uri(img.cropped_image.url))
+            vehicle_images.append(abs_url(img.cropped_image))
         elif img.image:
-            vehicle_images.append(request.build_absolute_uri(img.image.url))
+            vehicle_images.append(abs_url(img.image))
 
     context = {
         'claim': claim,
