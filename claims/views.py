@@ -880,8 +880,14 @@ def claim_loading(request, pk):
         image_field = getattr(claim, field, None)
         if not image_field:
             continue
+        tmp_path = None
         try:
-            result = validate_license_expiry(image_field)
+            # For R2/S3 storage, FieldFile.read() fails — download to a
+            # local temp file first so validate_license_expiry can read it.
+            local_path, is_tmp = _image_field_to_local_path(image_field)
+            if is_tmp:
+                tmp_path = local_path
+            result = validate_license_expiry(local_path)
             if result:
                 expiry = result.get('expiry_date')
                 expiry_str = expiry.strftime('%Y-%m-%d') if expiry else None
@@ -893,7 +899,6 @@ def claim_loading(request, pk):
                     'expiry_date': expiry_str,
                     'ocr_source': result.get('ocr_source', 'local'),
                 })
-                # Cache result keyed by field name for template display
                 ocr_cache_update[field] = {
                     'label': label,
                     'status': result.get('status', 'inconclusive'),
@@ -903,6 +908,14 @@ def claim_loading(request, pk):
                 }
         except Exception:
             pass
+        finally:
+            if tmp_path:
+                try:
+                    import os as _os
+                    if _os.path.exists(tmp_path):
+                        _os.unlink(tmp_path)
+                except Exception:
+                    pass
 
     # Persist OCR cache — merge into existing so previously-detected results
     # are never overwritten by None when OCR.space is temporarily unavailable.
@@ -1168,8 +1181,12 @@ def claim_detail(request, pk):
             image_field = getattr(claim, field, None)
             if not image_field:
                 continue
+            tmp_path = None
             try:
-                result = validate_license_expiry(image_field)
+                local_path, is_tmp = _image_field_to_local_path(image_field)
+                if is_tmp:
+                    tmp_path = local_path
+                result = validate_license_expiry(local_path)
                 if result:
                     expiry = result.get('expiry_date')
                     expiry_str = expiry.strftime('%Y-%m-%d') if expiry else None
@@ -1190,8 +1207,14 @@ def claim_detail(request, pk):
                     }
             except Exception:
                 pass
-
-        # Persist fresh results to ocr_cache — merge into existing cache so
+            finally:
+                if tmp_path:
+                    try:
+                        import os as _os
+                        if _os.path.exists(tmp_path):
+                            _os.unlink(tmp_path)
+                    except Exception:
+                        pass
         # a previously-detected result is never overwritten by None when
         # OCR.space fails on a subsequent open (e.g. quota temporarily hit).
         if ocr_cache_update:
