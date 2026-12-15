@@ -301,6 +301,18 @@
             background: #e7f1ff;
         }
     </style>
+    <style>
+        /* Remove spinner arrows from all number inputs — use plain text appearance */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+    </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
