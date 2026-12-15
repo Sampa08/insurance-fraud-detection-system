@@ -1690,8 +1690,14 @@ def claim_analysis_api(request, pk):
         image_field = getattr(claim, field, None)
         if not image_field:
             continue
+        tmp_path = None
         try:
-            result = validate_license_expiry(image_field)
+            # R2/S3 FieldFiles don't support .path — download to a local
+            # temp file first so validate_license_expiry can read it.
+            local_path, is_tmp = _image_field_to_local_path(image_field)
+            if is_tmp:
+                tmp_path = local_path
+            result = validate_license_expiry(local_path)
             if result:
                 expiry = result.get('expiry_date')
                 ocr_data.append({
@@ -1700,9 +1706,18 @@ def claim_analysis_api(request, pk):
                     'status': result.get('status', 'inconclusive'),
                     'message': result.get('message', ''),
                     'expiry_date': expiry.strftime('%Y-%m-%d') if expiry else None,
+                    'ocr_source': result.get('ocr_source', 'ocrspace'),
                 })
         except Exception:
             pass
+        finally:
+            if tmp_path:
+                try:
+                    import os as _os
+                    if _os.path.exists(tmp_path):
+                        _os.unlink(tmp_path)
+                except Exception:
+                    pass
 
     # --- Full recommendation (includes OCR + date rules + damage check) ---
     try:
