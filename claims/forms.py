@@ -376,6 +376,15 @@ class ClaimForm(forms.ModelForm):
         self.fields['province'].required = False
         self.fields['incident_date'].widget.attrs['max'] = timezone.localdate().isoformat()
 
+        # Section 2 — Driver at the Time of the Accident is optional
+        for fname in [
+            'driver_first_name', 'driver_last_name',
+            'driver_license_number', 'driver_license_class',
+            'drivers_license_front', 'drivers_license_back',
+        ]:
+            if fname in self.fields:
+                self.fields[fname].required = False
+
         # Driver's licence numbers must be exactly 10 digits — enforce the hard
         # 10-character limit at the field level so the browser blocks input
         # beyond 10 digits (the model's max_length would otherwise allow more).
